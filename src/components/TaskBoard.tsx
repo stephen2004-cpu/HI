@@ -156,10 +156,6 @@ export default function TaskBoard({
   const unscheduled = rows.filter(
     (row) => row.unscheduled && matchesTaskStatus(row, status),
   );
-  const overdue = rows.filter(
-    (row) => row.overdue && !row.inRange && matchesTaskStatus(row, status),
-  );
-  const overdueInRange = shown.filter((row) => row.overdue).length;
   const showForm = () => {
     form.current?.scrollIntoView({
       block: 'start',
@@ -554,10 +550,6 @@ export default function TaskBoard({
                 ? `Ngày thực hiện: ${new Date(row.fallback).toLocaleDateString('vi-VN')}`
                 : `Dự kiến: ${dateTime(row.fallback)}`}
             </small>
-          ) : row.allBlocks.length ? (
-            <small>
-              Lịch gần nhất: {dateTime(row.allBlocks.at(-1)!.start)}
-            </small>
           ) : (
             <small>Chưa có ngày thực hiện</small>
           )}
@@ -871,23 +863,6 @@ export default function TaskBoard({
               );
             })}
           </div>
-          <section className="task-backlog" aria-label="Task quá hạn">
-            <h3>Task quá hạn ({overdue.length + overdueInRange})</h3>
-            <p>
-              So với ngày hôm nay. Lịch cũ được giữ nguyên; bạn chủ động chọn
-              giờ mới.
-            </p>
-            {!!overdueInRange && (
-              <p>
-                {overdueInRange} Task quá hạn đã hiển thị trong 4 nhóm bên trên,
-                không lặp lại thẻ.
-              </p>
-            )}
-            <div className="task-backlog-grid">{overdue.map(taskCard)}</div>
-            {!overdue.length && !overdueInRange && (
-              <p className="task-empty">Không có Task quá hạn phù hợp.</p>
-            )}
-          </section>
           <section className="task-backlog" aria-label="Task chưa lên lịch">
             <h3>Task chưa lên lịch ({unscheduled.length})</h3>
             <p>

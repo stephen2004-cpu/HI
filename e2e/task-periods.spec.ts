@@ -81,6 +81,14 @@ async function seed(page: Page) {
             end: time(27, 10),
             color: '',
           },
+          {
+            id: 'old',
+            taskId: 'late',
+            title: 'Việc quá hạn',
+            start: time(25, 9),
+            end: time(25, 10),
+            color: '',
+          },
         ],
       }),
     );
@@ -95,7 +103,7 @@ const period = (page: Page, name: string) =>
     .getByRole('button', { name, exact: true });
 const board = (page: Page) => page.locator('.eisenhower-grid');
 
-test('day/week/month filters deduplicate blocks, count status correctly, preserve storage and keep separate backlogs', async ({
+test('day/week/month filters preserve storage and show overdue tasks on their scheduled dates', async ({
   page,
 }) => {
   await seed(page);
@@ -117,10 +125,9 @@ test('day/week/month filters deduplicate blocks, count status correctly, preserv
       .locator('.task-card'),
   ).toHaveCount(1);
   await expect(
-    page
-      .getByRole('region', { name: 'Task quá hạn', exact: true })
-      .locator('.task-card'),
-  ).toHaveCount(1);
+    page.getByRole('region', { name: 'Task quá hạn', exact: true }),
+  ).toHaveCount(0);
+  await expect(board(page)).not.toContainText('Việc quá hạn');
   await expect(page.locator('.task-period-heading')).toContainText(
     '2/2 Task trong khoảng · 1 đã hoàn thành',
   );
@@ -145,14 +152,11 @@ test('day/week/month filters deduplicate blocks, count status correctly, preserv
   await expect(board(page)).toContainText('3 lần lên lịch');
   await period(page, 'Tháng').click();
   await expect(board(page).locator('.task-card')).toHaveCount(3);
-  await expect(
-    page
-      .getByRole('region', { name: 'Task quá hạn', exact: true })
-      .locator('.task-card'),
-  ).toHaveCount(0);
-  await expect(
-    page.getByRole('region', { name: 'Task quá hạn', exact: true }),
-  ).toContainText('đã hiển thị trong 4 nhóm');
+  const overdueCard = board(page)
+    .locator('.task-card')
+    .filter({ hasText: 'Việc quá hạn' });
+  await expect(overdueCard).toHaveCount(1);
+  await expect(overdueCard.getByText('Quá hạn', { exact: true })).toBeVisible();
   await page
     .getByRole('button', { name: 'Khoảng Task sau', exact: true })
     .click();
@@ -190,7 +194,7 @@ test('day/week/month filters deduplicate blocks, count status correctly, preserv
   });
 });
 
-test('backlog scheduling opens a draft, cancellation writes nothing, and rescheduling keeps old dates and blocks', async ({
+test('calendar retains overdue blocks and rescheduling from the Task period preserves the old schedule', async ({
   page,
 }) => {
   await seed(page);
@@ -208,12 +212,31 @@ test('backlog scheduling opens a draft, cancellation writes nothing, and resched
   expect(
     await page.evaluate(() => localStorage.getItem('lbd-focus-v2-planner')),
   ).toBe(before);
+  const calendarView = page.getByLabel('Chế độ lịch', { exact: true });
+  await calendarView.selectOption('month');
+  const oldDay = page.locator('.month-grid > section').filter({
+    has: page.getByRole('button', { name: '25/10', exact: true }),
+  });
+  await expect(
+    oldDay.getByRole('button', { name: /Việc quá hạn/ }),
+  ).toBeVisible();
+  await oldDay.getByRole('button', { name: '25/10', exact: true }).click();
+  const oldBlock = page
+    .getByLabel('Lịch 25/10', { exact: true })
+    .getByRole('button', { name: 'Time Block Việc quá hạn', exact: true });
+  await expect(oldBlock).toBeVisible();
+  await calendarView.selectOption('week');
+  await expect(oldBlock).toBeVisible();
   await page
     .getByRole('navigation')
     .getByRole('button', { name: 'Task', exact: true })
     .click();
   await page
-    .getByRole('region', { name: 'Task quá hạn', exact: true })
+    .getByLabel('Ngày tham chiếu Task', { exact: true })
+    .fill('2026-10-25');
+  await board(page)
+    .locator('.task-card')
+    .filter({ hasText: 'Việc quá hạn' })
     .getByRole('button', { name: 'Lên lịch lại', exact: true })
     .click();
   await expect(dialog.getByLabel('Task liên kết')).toHaveValue('late');
@@ -226,11 +249,6 @@ test('backlog scheduling opens a draft, cancellation writes nothing, and resched
     .getByRole('navigation')
     .getByRole('button', { name: 'Task', exact: true })
     .click();
-  await expect(
-    page
-      .getByRole('region', { name: 'Task quá hạn', exact: true })
-      .locator('.task-card'),
-  ).toHaveCount(0);
   await page
     .getByLabel('Ngày tham chiếu Task', { exact: true })
     .fill('2026-10-28');
@@ -244,12 +262,13 @@ test('backlog scheduling opens a draft, cancellation writes nothing, and resched
         ).plannedStart,
     ),
   ).toBe('2026-10-25T09:00');
-  expect(
-    await page.evaluate(
-      () =>
-        JSON.parse(localStorage.getItem('lbd-focus-v2-planner')!).blocks.length,
-    ),
-  ).toBe(4);
+  const savedBlocks = await page.evaluate(
+    () => JSON.parse(localStorage.getItem('lbd-focus-v2-planner')!).blocks,
+  );
+  expect(savedBlocks).toHaveLength(5);
+  expect(savedBlocks).toEqual(
+    expect.arrayContaining(JSON.parse(before!).blocks),
+  );
   await page
     .getByRole('navigation')
     .getByRole('button', { name: 'Lịch', exact: true })

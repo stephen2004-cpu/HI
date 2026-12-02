@@ -32,7 +32,6 @@ export function shiftTaskDate(
 export type TaskRow = {
   task: Task;
   blocks: TimeBlock[];
-  allBlocks: TimeBlock[];
   fallback?: number;
   fallbackDateOnly: boolean;
   inRange: boolean;
@@ -108,7 +107,6 @@ export function projectTaskPeriod(
     rows.push({
       task,
       blocks: matching,
-      allBlocks: blocks,
       fallback,
       fallbackDateOnly,
       inRange,

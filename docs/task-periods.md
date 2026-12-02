@@ -32,21 +32,22 @@ complete the corresponding Task.
   stays untouched and goes into **Task chưa lên lịch**, not today's quadrants.
 - **Task quá hạn** means unfinished work with its latest active schedule ending
   before today, or a fallback date before today. A future active block prevents a
-  false overdue label. Dates are never silently moved. Overdue work already in the
-  selected range stays in its quadrant with a badge and is counted/explained in
-  the overdue area, rather than rendering a duplicate card.
-- Status filtering applies to cards/backlogs. The period summary shows visible
-  count / all count and the completed count for that period. Each quadrant shows
-  visible total, completed and unfinished counts. Completed Tasks remain in the
-  selected period until explicitly filtered out. Empty quadrants retain their
-  color, count and drop target. Each quadrant can be collapsed.
+  false overdue label. Overdue Tasks appear with a badge in their quadrant when
+  the selected period includes them. Their existing time blocks stay on Calendar
+  at the scheduled dates.
+- Status filtering applies to the quadrants and the unscheduled backlog. The
+  period summary shows visible count / all count and the completed count for
+  that period. Each quadrant shows visible total, completed and unfinished
+  counts. Completed Tasks remain in the selected period until explicitly
+  filtered out. Empty quadrants retain their color, count and drop target.
+  Each quadrant can be collapsed.
 - **Mở Calendar / Lên lịch lại** opens the existing Time Block editor with that
   Task selected. Its default draft is 09:00 on the selected day, or today if the
   selected day is past. No block or date change is saved until **Lưu Time Block**.
   Rescheduling adds a new block and keeps old blocks/history; the future block
   supersedes an obsolete fallback date for filtering/overdue classification.
 - Priority changes, custom colors, checklist, Task Setup and existing CRUD remain
-  available on every card, including the two backlog areas. An unscheduled card
+  available on every card, including the unscheduled backlog. An unscheduled card
   stays unscheduled when its priority changes; changing a quadrant is not a date
   assignment. The existing Task CRUD test now asserts that separate backlog and
   the selected group, instead of expecting unscheduled work in today's quadrant.
@@ -105,5 +106,5 @@ unscheduled section and strengthened with its persisted priority assertion.
 
 Actual UI captures with temporary illustrative test data:
 [Desktop](ui-preview/tasks-desktop.png) · [Mobile](ui-preview/tasks-mobile.png).
-The images include the board first, separate backlogs and the unchanged full Task
-Setup form below. No illustrative record is added to application defaults.
+These captures show the original layout before the overdue section was removed.
+No illustrative record is added to application defaults.
