@@ -179,6 +179,10 @@ test('all seven screens and account panel remain usable at narrow widths', async
     ).toBe(true);
   }
   await page
+    .getByRole('navigation')
+    .getByRole('button', { name: 'Lịch', exact: true })
+    .click();
+  await page
     .getByRole('button', { name: 'Đăng nhập / Đăng ký', exact: true })
     .click();
   await expect(page.getByLabel('Email', { exact: true })).toBeVisible();
@@ -187,7 +191,10 @@ test('all seven screens and account panel remain usable at narrow widths', async
   ).toBeVisible();
   expect(
     await page.evaluate(
-      () => document.documentElement.scrollWidth <= innerWidth,
+      () =>
+        document.documentElement.scrollWidth <= innerWidth &&
+        document.documentElement.scrollHeight <= innerHeight,
     ),
   ).toBe(true);
+  await expect(page.getByRole('region', { name: 'Bảng giờ' })).toBeInViewport();
 });

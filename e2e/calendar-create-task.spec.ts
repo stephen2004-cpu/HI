@@ -9,10 +9,6 @@ async function select(page: Page, from = 540, to = 630, release = true) {
     el.scrollIntoView({ block: 'nearest', inline: 'center' });
     const scroller = el.closest('.calendar-scroll')!;
     scroller.scrollTop = 480;
-    window.scrollTo(
-      0,
-      window.scrollY + scroller.getBoundingClientRect().top - 80,
-    );
   });
   const box = (await column.boundingBox())!;
   await page.mouse.move(box.x + box.width / 2, box.y + from);

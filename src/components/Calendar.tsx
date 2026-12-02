@@ -16,6 +16,11 @@ import {
 import { localDate, validDate } from '../habits';
 import useCurrentTime from '../useCurrentTime';
 import { localNowPosition } from '../currentTime';
+import { SlidersHorizontal } from 'lucide-react';
+import useCalendarWeekScroll, {
+  CALENDAR_HOUR_WIDTH,
+  WEEK_SCROLL_DAYS,
+} from '../useCalendarWeekScroll';
 import TaskScopeChoice from './TaskScopeChoice';
 import {
   addDays,
@@ -59,12 +64,6 @@ export default function Calendar({
   const scroll = useRef<HTMLDivElement>(null);
   const scrollTop = useRef<number | null>(null);
   const [completion, setCompletion] = useState('all');
-  const blocks = planner.blocks.filter(
-    (b) =>
-      completion === 'all' ||
-      (completion === 'done') ===
-        !!tasks.find((t) => t.id === b.taskId)?.completed,
-  );
   const isCompleted = (taskId: string) =>
     !!tasks.find((t) => t.id === taskId)?.completed;
   const completedLabel = (taskId: string) =>
@@ -97,11 +96,26 @@ export default function Calendar({
   );
   const clockLabel = (minute: number) =>
     `${String(Math.floor(minute / 60)).padStart(2, '0')}:${String(minute % 60).padStart(2, '0')}`;
-  const first = weekStart(date, planner.preferences.weekStart);
+  const week = useCalendarWeekScroll(
+    scroll,
+    view === 'week',
+    date,
+    planner.preferences.weekStart,
+  );
+  const weekOrigin = new Date(week.start);
+  const first = addDays(weekOrigin, week.first);
+  const currentDate =
+    view === 'week' &&
+    +first !== +weekStart(date, planner.preferences.weekStart)
+      ? first
+      : date;
   const days =
     view === 'day'
       ? [date]
-      : Array.from({ length: 7 }, (_, i) => addDays(first, i));
+      : Array.from({ length: week.renderUntil - week.renderFrom }, (_, i) =>
+          addDays(weekOrigin, week.renderFrom + i),
+        );
+  const firstDayColumn = (view === 'week' ? week.renderFrom : 0) + 2;
   const monthFirst = new Date(date.getFullYear(), date.getMonth(), 1);
   const monthDays = Array.from({ length: 42 }, (_, i) =>
     addDays(weekStart(monthFirst, planner.preferences.weekStart), i),
@@ -111,6 +125,16 @@ export default function Calendar({
       view === 'month' ? monthDays[41] : days[days.length - 1],
       1,
     );
+  const rangeBlocks = planner.blocks.filter(
+    (b) => b.start < +rangeEnd && b.end > +rangeStart,
+  );
+  const blocks = rangeBlocks.filter(
+    (b) =>
+      completion === 'all' || (completion === 'done') === isCompleted(b.taskId),
+  );
+  const hasOverlap = rangeBlocks.some((a, i) =>
+    rangeBlocks.some((b, j) => j > i && a.start < b.end && b.start < a.end),
+  );
   useEffect(() => {
     onRange?.(rangeStart, rangeEnd);
   }, [+rangeStart, +rangeEnd, recurrenceToken]);
@@ -143,7 +167,7 @@ export default function Calendar({
     setDate(
       view === 'month'
         ? new Date(date.getFullYear(), date.getMonth() + n, 1)
-        : addDays(date, n * (view === 'week' ? 7 : 1)),
+        : addDays(currentDate, n * (view === 'week' ? 7 : 1)),
     );
   const newBlock = (
     taskId = tasks.find((t) => !t.completed)?.id ?? '',
@@ -156,9 +180,9 @@ export default function Calendar({
       : task?.repeatDate
         ? new Date(`${task.repeatDate}T09:00:00`).getTime()
         : new Date(
-            date.getFullYear(),
-            date.getMonth(),
-            date.getDate(),
+            currentDate.getFullYear(),
+            currentDate.getMonth(),
+            currentDate.getDate(),
             9,
           ).getTime();
     setDraft({
@@ -250,33 +274,9 @@ export default function Calendar({
   };
   return (
     <section className="calendar-screen" aria-label="Lịch công việc">
-      <aside className="calendar-sidebar">
-        <ul
-          className="calendar-priorities"
-          role="list"
-          aria-label="Nhóm ưu tiên Eisenhower"
-        >
-          {groups.map((g) => (
-            <li key={g.id}>
-              <i aria-hidden="true" style={{ background: g.color }} />
-              {g.name}
-            </li>
-          ))}
-        </ul>
-      </aside>
       <div className="calendar-main">
-        {planner.blocks.some((a, i) =>
-          planner.blocks.some(
-            (b, j) => j > i && a.start < b.end && b.start < a.end,
-          ),
-        ) && (
-          <p role="status" className="schedule-warning">
-            Có Time Block trùng giờ. Bạn có thể giữ lịch hoặc bấm ✎ để điều
-            chỉnh.
-          </p>
-        )}
         <div className="calendar-toolbar">
-          <div>
+          <div className="calendar-title">
             <h1>Lịch của bạn</h1>
             <p>
               {view === 'week'
@@ -286,6 +286,15 @@ export default function Calendar({
                     month: 'long',
                     year: 'numeric',
                   })}
+              {hasOverlap && (
+                <span
+                  className="calendar-overlap"
+                  role="status"
+                  title="Có Time Block trùng giờ. Bấm nút sửa trên block để điều chỉnh."
+                >
+                  Trùng giờ
+                </span>
+              )}
             </p>
           </div>
           <div className="calendar-controls">
@@ -309,41 +318,68 @@ export default function Calendar({
             >
               →
             </button>
-            <label>
-              Chọn ngày
-              <input
-                type="date"
-                value={localDate(date)}
-                onChange={(e) => {
-                  if (validDate(e.target.value))
-                    setDate(dayStart(new Date(`${e.target.value}T12:00:00`)));
-                }}
-              />
-            </label>
-            <label>
-              Trạng thái Task
-              <select
-                aria-label="Trạng thái Task"
-                value={completion}
-                onChange={(e) => setCompletion(e.target.value)}
+            <select
+              aria-label="Chế độ lịch"
+              value={view}
+              onChange={(e) => {
+                if (view === 'week') setDate(currentDate);
+                setView(e.target.value as typeof view);
+              }}
+            >
+              <option value="day">Ngày</option>
+              <option value="week">Tuần</option>
+              <option value="month">Tháng</option>
+            </select>
+            <details
+              className="calendar-options"
+              onBlur={(e) => {
+                if (
+                  e.relatedTarget &&
+                  !e.currentTarget.contains(e.relatedTarget)
+                )
+                  e.currentTarget.open = false;
+              }}
+              onKeyDown={(e) => {
+                if (e.key !== 'Escape' || !e.currentTarget.open) return;
+                e.currentTarget.open = false;
+                e.currentTarget.querySelector('summary')?.focus();
+              }}
+            >
+              <summary
+                className="button"
+                aria-label="Tùy chọn lịch"
+                title="Tùy chọn lịch"
               >
-                <option value="all">Tất cả</option>
-                <option value="pending">Chưa hoàn thành</option>
-                <option value="done">Đã hoàn thành</option>
-              </select>
-            </label>
-            <label>
-              Chế độ lịch
-              <select
-                aria-label="Chế độ lịch"
-                value={view}
-                onChange={(e) => setView(e.target.value as typeof view)}
-              >
-                <option value="day">Ngày</option>
-                <option value="week">Tuần</option>
-                <option value="month">Tháng</option>
-              </select>
-            </label>
+                <SlidersHorizontal size={16} aria-hidden="true" />
+              </summary>
+              <div className="calendar-options-panel">
+                <label>
+                  Chọn ngày
+                  <input
+                    type="date"
+                    value={localDate(currentDate)}
+                    onChange={(e) => {
+                      if (validDate(e.target.value))
+                        setDate(
+                          dayStart(new Date(`${e.target.value}T12:00:00`)),
+                        );
+                    }}
+                  />
+                </label>
+                <label>
+                  Trạng thái Task
+                  <select
+                    aria-label="Trạng thái Task"
+                    value={completion}
+                    onChange={(e) => setCompletion(e.target.value)}
+                  >
+                    <option value="all">Tất cả</option>
+                    <option value="pending">Chưa hoàn thành</option>
+                    <option value="done">Đã hoàn thành</option>
+                  </select>
+                </label>
+              </div>
+            </details>
             <button
               className="button primary"
               disabled={locked || !tasks.length}
@@ -417,19 +453,21 @@ export default function Calendar({
             ref={scroll}
             onScroll={(e) => {
               scrollTop.current = e.currentTarget.scrollTop;
+              week.onScroll(e.currentTarget);
             }}
           >
             <div
               className={`time-calendar ${view === 'day' ? 'single-day' : ''}`}
               style={{
-                gridTemplateColumns: `52px repeat(${days.length}, minmax(100px, 1fr))`,
+                gridTemplateColumns: `${CALENDAR_HOUR_WIDTH}px ${view === 'day' ? 'minmax(0, 1fr)' : `repeat(${WEEK_SCROLL_DAYS}, var(--calendar-day-width, 100px))`}`,
               }}
             >
               <div className="day-heading hours-heading">Giờ</div>
-              {days.map((d) => (
+              {days.map((d, i) => (
                 <div
                   className={`day-heading ${+d === +dayStart(now) ? 'today' : ''}`}
                   key={+d}
+                  style={{ gridColumn: firstDayColumn + i, gridRow: 1 }}
                 >
                   {d.toLocaleDateString('vi-VN', { weekday: 'short' })}
                   <strong>{shortDate(d)}</strong>
@@ -440,10 +478,11 @@ export default function Calendar({
                   <div key={h}>{String(h).padStart(2, '0')}:00</div>
                 ))}
               </div>
-              {days.map((d) => (
+              {days.map((d, i) => (
                 <div
                   key={+d}
                   className="day-column"
+                  style={{ gridColumn: firstDayColumn + i, gridRow: 2 }}
                   aria-label={`Lịch ${shortDate(d)}`}
                   onPointerDown={(e) => selectionGesture.down(e, d)}
                   onClickCapture={selectionGesture.click}

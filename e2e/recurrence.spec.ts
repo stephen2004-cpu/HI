@@ -41,7 +41,14 @@ test('automatic habit schedules multiple weeks, opens Focus, pauses/resumes/ends
     ),
   ).toBeNull();
   await nav.getByRole('button', { name: 'Lịch', exact: true }).click();
-  await page.getByRole('button', { name: 'Khoảng sau', exact: true }).click();
+  const timeline = page.getByRole('region', { name: 'Bảng giờ', exact: true });
+  const { x, y, width } = (await timeline.boundingBox())!;
+  const weekWidth = await timeline.evaluate((element) =>
+    Math.round(element.scrollLeft / 2),
+  );
+  await page.mouse.move(x + width / 2, y + 100);
+  await page.mouse.wheel(weekWidth, 0);
+  await expect(page.locator('.calendar-title')).toContainText('02/11 – 08/11');
   await expect(page.locator('.time-block')).toHaveCount(3);
   expect(
     await page.evaluate(

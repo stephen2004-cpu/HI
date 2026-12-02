@@ -56,6 +56,7 @@ import Insights from './components/Insights';
 import PlannerSettings from './components/PlannerSettings';
 import {
   changeTaskGroup,
+  groups,
   readTasks,
   readTaskStore,
   writeTaskStore,
@@ -734,8 +735,22 @@ export default function App() {
       );
     }
   };
+  const onCalendar = screen === 'Lịch';
+  const navigation = (
+    <nav className="app-nav" aria-label="Điều hướng chính">
+      {screens.map((item) => (
+        <button
+          key={item}
+          aria-current={screen === item ? 'page' : undefined}
+          onClick={() => navigate(item)}
+        >
+          {item}
+        </button>
+      ))}
+    </nav>
+  );
   return (
-    <div className="app-shell">
+    <div className={onCalendar ? 'app-shell app-shell--calendar' : 'app-shell'}>
       <header className="header">
         <a href="#" className="wordmark" aria-label="LBD Focus trang chủ">
           <span className="brand-symbol">
@@ -767,17 +782,27 @@ export default function App() {
           <UserGuide />
         </div>
       </header>
-      <nav className="app-nav" aria-label="Điều hướng chính">
-        {screens.map((item) => (
-          <button
-            key={item}
-            aria-current={screen === item ? 'page' : undefined}
-            onClick={() => navigate(item)}
-          >
-            {item}
-          </button>
-        ))}
-      </nav>
+      {onCalendar ? (
+        <aside className="calendar-rail">
+          {navigation}
+          <div className="calendar-sidebar">
+            <ul
+              className="calendar-priorities"
+              role="list"
+              aria-label="Nhóm ưu tiên Eisenhower"
+            >
+              {groups.map((g) => (
+                <li key={g.id}>
+                  <i aria-hidden="true" style={{ background: g.color }} />
+                  {g.name}
+                </li>
+              ))}
+            </ul>
+          </div>
+        </aside>
+      ) : (
+        navigation
+      )}
       {run && screen !== 'Focus' && (
         <button className="running-banner" onClick={() => navigate('Focus')}>
           Focus {run.status === 'paused' ? 'tạm dừng' : 'đang chạy'} · {hh}:{mm}
@@ -1377,19 +1402,23 @@ export default function App() {
           </>
         )}
       </main>
-      <footer>
-        <a className="footer-brand" href="#">
-          LBD FOCUS <span>© {new Date().getFullYear()} Lộc Boy Đảo</span>
-        </a>
-        <p>
-          Được tạo nên cho những phút giây có ý nghĩa.
-          <ArrowUpRight size={13} />
-        </p>
-      </footer>
-      <div className="browser-note">
-        Giữ trang mở để nhận âm báo. Trình duyệt đóng hoặc thiết bị ngủ có thể
-        làm gián đoạn thông báo.
-      </div>
+      {!onCalendar && (
+        <>
+          <footer>
+            <a className="footer-brand" href="#">
+              LBD FOCUS <span>© {new Date().getFullYear()} Lộc Boy Đảo</span>
+            </a>
+            <p>
+              Được tạo nên cho những phút giây có ý nghĩa.
+              <ArrowUpRight size={13} />
+            </p>
+          </footer>
+          <div className="browser-note">
+            Giữ trang mở để nhận âm báo. Trình duyệt đóng hoặc thiết bị ngủ có
+            thể làm gián đoạn thông báo.
+          </div>
+        </>
+      )}
       {alarm &&
         createPortal(
           <section

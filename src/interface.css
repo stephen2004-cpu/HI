@@ -191,18 +191,13 @@ h1 {
   font-weight: 600;
   line-height: 1.8;
 }
-:where(
-  .calendar-toolbar,
-  .habit-heading,
-  .workspace-heading,
-  .section-heading
-) {
+:where(.habit-heading, .workspace-heading, .section-heading) {
   margin-bottom: 22px;
 }
-:where(.calendar-toolbar, .habit-heading) h1 {
+:where(.habit-heading) h1 {
   margin-block: 6px 10px;
 }
-:where(.calendar-toolbar, .habit-heading) p {
+:where(.habit-heading) p {
   color: var(--muted);
   line-height: 1.75;
 }
@@ -211,7 +206,6 @@ h1 {
 .workspace-card,
 .focus-details,
 .habit-table-scroll,
-.calendar-sidebar,
 .planner-settings,
 .account-panel,
 .history,
@@ -345,27 +339,11 @@ input[type='checkbox']:disabled {
   gap: 10px;
 }
 /* Calendar: no transforms, padding or timeline geometry changes on hour slots or blocks. */
-.calendar-sidebar {
-  background: linear-gradient(165deg, #1c1c17, #11120f);
-}
 .calendar-priorities i {
   box-shadow: 0 0 0 3px #ffffff09;
 }
-.calendar-controls {
-  gap: 10px;
-  align-items: end;
-}
-.calendar-controls label {
-  color: var(--muted);
-  font-size: 11px;
-}
-.calendar-controls .button {
-  padding-inline: 14px;
-}
 .calendar-scroll {
   border-color: var(--ui-edge);
-  border-radius: 17px;
-  box-shadow: 0 4px 0 #070807;
 }
 .day-heading {
   background: #1c1d18;
@@ -714,19 +692,6 @@ footer {
     min-height: 46px;
     padding: 10px 7px;
     font-size: 12px;
-  }
-  .calendar-screen {
-    gap: 14px;
-  }
-  .calendar-toolbar {
-    gap: 12px;
-    margin-bottom: 14px;
-  }
-  .calendar-controls {
-    row-gap: 14px;
-  }
-  .calendar-controls .button {
-    padding-inline: 10px;
   }
   .button,
   .account-panel .button {
@@ -1634,5 +1599,314 @@ footer {
 @media (max-width: 700px) {
   .calendar-task-dialog {
     padding: 14px;
+  }
+}
+
+/* The calendar owns its scroll area. The surrounding workspace fits the viewport. */
+body:has(.app-shell--calendar) {
+  overflow: hidden;
+  overscroll-behavior: none;
+}
+#root:has(> .app-shell--calendar) {
+  display: grid;
+  grid-template-rows: auto auto minmax(0, 1fr);
+  height: 100vh;
+  height: 100dvh;
+  overflow: hidden;
+}
+#root:has(> .app-shell--calendar) > .account-bar {
+  grid-row: 1;
+  max-width: none;
+  min-width: 0;
+  margin: 0;
+  padding: 4px 14px;
+  gap: 4px 10px;
+  border-bottom: 1px solid var(--line);
+  font-size: 11px;
+  line-height: 1.35;
+}
+#root:has(> .app-shell--calendar) > .account-bar > span {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+#root:has(> .app-shell--calendar) > .account-bar .button {
+  min-height: 28px;
+  padding: 4px 9px;
+  border-radius: 7px;
+  box-shadow: none;
+}
+#root:has(> .app-shell--calendar) > .account-panel {
+  grid-row: 2;
+  width: min(760px, calc(100% - 20px));
+  max-height: min(34dvh, 280px);
+  margin: 6px auto;
+  overflow: auto;
+  overscroll-behavior: contain;
+}
+.app-shell--calendar {
+  display: grid;
+  grid-row: 3;
+  grid-template:
+    'header header' auto
+    'running running' auto
+    'rail workspace' minmax(0, 1fr)
+    / 155px minmax(0, 1fr);
+  width: 100%;
+  max-width: none;
+  min-height: 0;
+}
+.app-shell--calendar .header {
+  grid-area: header;
+  width: 100%;
+  min-width: 0;
+  height: auto;
+  min-height: 50px;
+  margin: 0;
+  padding: 6px 14px;
+  gap: 8px;
+  flex-wrap: nowrap;
+}
+.app-shell--calendar .wordmark {
+  gap: 8px;
+  font-size: 17px;
+}
+.app-shell--calendar .wordmark small {
+  margin-top: 2px;
+  letter-spacing: 1.5px;
+}
+.app-shell--calendar .wordmark .brand-symbol {
+  width: 31px;
+  height: 34px;
+}
+.app-shell--calendar .local-badge {
+  display: none;
+}
+.app-shell--calendar .guide-trigger {
+  min-height: 32px;
+  padding: 5px 9px;
+  box-shadow: none;
+}
+.app-shell--calendar .running-banner {
+  grid-area: running;
+  justify-self: center;
+  width: auto;
+  max-width: calc(100% - 20px);
+  margin: 4px 0 0;
+  padding: 4px 10px;
+  font-size: 12px;
+}
+.calendar-rail {
+  grid-area: rail;
+  min-width: 0;
+  min-height: 0;
+  padding: 8px;
+  overflow: auto;
+  overscroll-behavior: contain;
+  border-inline-end: 1px solid var(--line);
+  background: #141510;
+}
+.calendar-rail .app-nav {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+.calendar-rail .app-nav button {
+  flex: none;
+  min-height: 34px;
+  padding: 5px 10px;
+  border: 1px solid transparent;
+  border-radius: 6px;
+  background: transparent;
+  text-align: start;
+  box-shadow: none;
+}
+.calendar-rail .app-nav button:hover {
+  background: #22231c;
+  transform: none;
+}
+.calendar-rail .app-nav button[aria-current='page'] {
+  border-inline-start-color: var(--gold);
+  background: #2a2519;
+  color: var(--cream);
+}
+.calendar-sidebar {
+  margin-top: 10px;
+  padding: 12px 9px;
+  border-top: 1px solid var(--line);
+}
+.app-shell--calendar > main {
+  display: flex;
+  flex-direction: column;
+  grid-area: workspace;
+  width: 100%;
+  max-width: none;
+  min-width: 0;
+  min-height: 0;
+  margin: 0;
+  padding: 8px 10px 10px;
+}
+.app-shell--calendar > main > p,
+.calendar-main > p {
+  margin: 0 0 6px;
+  font-size: 12px;
+}
+.calendar-toolbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 6px 12px;
+  margin-bottom: 8px;
+}
+.calendar-title h1 {
+  margin: 0;
+  font-size: 19px;
+  line-height: 1.25;
+}
+.calendar-title p {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 2px 0 0;
+  color: var(--muted);
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+}
+.calendar-overlap {
+  padding: 0 6px;
+  border-radius: 4px;
+  background: #3c2f1b;
+  color: var(--gold);
+  font-size: 11px;
+}
+.calendar-controls {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+.calendar-controls .button,
+.calendar-controls > select {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 32px;
+  padding: 4px 8px;
+  border-width: 1px;
+  border-radius: 7px;
+  box-shadow: none;
+  font-size: 12px;
+}
+.calendar-controls .button:hover {
+  transform: none;
+  box-shadow: none;
+}
+.calendar-controls
+  :is(summary, [aria-label='Khoảng trước'], [aria-label='Khoảng sau']) {
+  min-width: 32px;
+}
+.calendar-options {
+  position: relative;
+}
+.calendar-options > summary {
+  cursor: pointer;
+  list-style: none;
+}
+.calendar-options > summary::-webkit-details-marker {
+  display: none;
+}
+.calendar-options-panel {
+  position: absolute;
+  inset-block-start: calc(100% + 5px);
+  inset-inline-end: 0;
+  z-index: 9;
+  display: grid;
+  gap: 8px;
+  width: 205px;
+  padding: 10px;
+  border: 1px solid var(--ui-edge);
+  border-radius: 9px;
+  background: var(--surface);
+  box-shadow: 0 9px 22px #0008;
+}
+.calendar-options-panel label {
+  display: grid;
+  gap: 4px;
+  color: var(--muted);
+  font-size: 11px;
+}
+.calendar-options-panel :is(input, select) {
+  width: 100%;
+  min-width: 0;
+  padding: 6px 8px;
+}
+.calendar-scroll:focus-visible,
+.month-grid:focus-visible {
+  outline-offset: -3px;
+}
+@media (max-width: 760px) {
+  .app-shell--calendar {
+    grid-template:
+      'header' auto
+      'running' auto
+      'rail' auto
+      'workspace' minmax(0, 1fr)
+      / minmax(0, 1fr);
+  }
+  .app-shell--calendar .header {
+    min-height: 42px;
+    padding: 4px 8px;
+  }
+  .app-shell--calendar .wordmark {
+    font-size: 14px;
+  }
+  .app-shell--calendar .wordmark .brand-symbol {
+    width: 28px;
+    height: 28px;
+  }
+  .calendar-rail {
+    padding: 4px 6px;
+    overflow: visible;
+    border-inline-end: 0;
+    border-bottom: 1px solid var(--line);
+  }
+  .calendar-rail .app-nav {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+  .calendar-rail .app-nav button {
+    min-height: 29px;
+    padding: 3px;
+    text-align: center;
+    font-size: 11px;
+  }
+  .calendar-sidebar {
+    margin-top: 3px;
+    padding: 5px 3px 2px;
+  }
+  .calendar-priorities {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4px 12px;
+    font-size: 10px;
+  }
+  .calendar-priorities li {
+    gap: 5px;
+  }
+  .app-shell--calendar > main {
+    padding: 6px 6px 8px;
+  }
+  .calendar-title h1 {
+    font-size: 16px;
+  }
+}
+@media (max-width: 360px) {
+  .app-shell--calendar .guide-trigger > span {
+    display: none;
   }
 }

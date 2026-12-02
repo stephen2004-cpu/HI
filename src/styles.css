@@ -1652,68 +1652,45 @@ footer p {
   margin-bottom: 16px;
 }
 .calendar-screen {
-  display: grid;
-  grid-template-columns: 160px minmax(0, 1fr);
-  gap: 24px;
-}
-.calendar-sidebar {
-  align-self: start;
+  display: flex;
+  flex: 1;
+  min-height: 0;
 }
 .muted {
   color: var(--muted);
 }
 .calendar-main {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
   min-width: 0;
+  min-height: 0;
 }
-.calendar-toolbar h1,
 .insights h1,
 .planner-settings h1 {
   font-size: clamp(25px, 3vw, 36px);
   margin: 8px 0;
 }
-.calendar-toolbar p {
-  margin: 4px 0 0;
-}
-.calendar-toolbar {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: 16px;
-  margin-bottom: 20px;
-}
-.calendar-controls {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 6px;
-  align-items: end;
-}
-.calendar-controls label {
-  font-size: 11px;
-  display: grid;
-  gap: 4px;
-}
-.calendar-controls :is(select, input) {
-  padding: 8px;
-}
 .calendar-scroll,
 .month-grid {
-  max-height: 72vh;
-  max-height: 72dvh;
+  flex: 1;
+  min-height: 0;
   overflow: auto;
   overscroll-behavior: contain;
+  scrollbar-width: thin;
 }
 .calendar-scroll {
+  overflow-anchor: none;
   border: 1px solid var(--line);
   border-radius: 12px;
 }
 .time-calendar {
   display: grid;
-  min-width: 752px;
+  width: max-content;
   position: relative;
 }
 .time-calendar.single-day {
-  min-width: 0;
+  width: 100%;
 }
 .day-heading {
   position: sticky;
@@ -1721,19 +1698,21 @@ footer p {
   z-index: 5;
   background: var(--raised);
   text-align: center;
-  padding: 10px 2px;
+  padding: 7px 2px;
   border-bottom: 1px solid var(--line);
   font-size: 11px;
 }
 .day-heading strong {
   display: block;
-  font-size: 16px;
-  margin-top: 5px;
+  font-size: 14px;
+  margin-top: 3px;
 }
 .day-heading.today {
   color: var(--gold);
 }
 .hours-axis {
+  grid-column: 1;
+  grid-row: 2;
   height: 1440px;
   position: sticky;
   left: 0;
@@ -1741,6 +1720,8 @@ footer p {
   background: var(--surface);
 }
 .hours-heading {
+  grid-column: 1;
+  grid-row: 1;
   left: 0;
   z-index: 6;
 }
@@ -1957,9 +1938,6 @@ footer p {
   color: var(--muted);
 }
 @media (max-width: 800px) {
-  .calendar-screen {
-    grid-template-columns: minmax(0, 1fr);
-  }
   .app-nav {
     display: grid;
     grid-template-columns: repeat(3, 1fr);
@@ -1969,9 +1947,6 @@ footer p {
   }
   .metric-grid {
     grid-template-columns: 1fr;
-  }
-  .calendar-controls .button {
-    padding: 8px;
   }
   .month-grid > section {
     padding: 2px;
@@ -1988,16 +1963,12 @@ footer p {
 .app-shell {
   margin: 0 auto;
 }
-.app-shell main:has(.calendar-screen) {
-  max-width: 1480px;
-}
 .app-nav,
 .running-banner {
   max-width: 1432px;
   margin-left: auto;
   margin-right: auto;
 }
-.calendar-controls .button:not(.primary),
 .editor-actions .button:not(.primary),
 .block-editor > form > .button,
 .insights .button:not(.primary) {
@@ -2586,15 +2557,9 @@ main:has(.linked-focus) {
   background: #101819;
   bottom: -30px;
 }
-.calendar-sidebar {
-  background: linear-gradient(180deg, #131516, #0c0d0e);
-  padding: 14px 16px;
-  border: 1px solid #25282a;
-  border-radius: 14px;
-}
 .calendar-priorities {
   display: grid;
-  gap: 10px;
+  gap: 9px;
   list-style: none;
   padding: 0;
   margin: 0;
@@ -2610,9 +2575,6 @@ main:has(.linked-focus) {
   width: 9px;
   height: 9px;
   border-radius: 50%;
-}
-.calendar-toolbar {
-  padding: 8px 0;
 }
 .day-heading {
   background: #181b1c;
@@ -2848,9 +2810,6 @@ main:has(.linked-focus) {
   }
   .linked-focus .clock {
     font-size: clamp(58px, 15vw, 88px);
-  }
-  .calendar-priorities {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
   }
   .habit-heading {
     align-items: start;

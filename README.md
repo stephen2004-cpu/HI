@@ -137,8 +137,10 @@ lập; kéo thả cảm ứng trên thiết bị thật cần kiểm tra thủ c
 Bảy màn hình riêng: Lịch (mặc định), Task, Thói quen, Focus, Tổng quan, Thống kê,
 Cài đặt. Hash navigation giữ màn hình sau khi tải lại; timer vẫn chạy khi
 chuyển màn hình. Tuần mặc định bắt đầu thứ Hai, có đủ bảy ngày, trục 24 giờ
-cuộn riêng với hàng ngày và cột giờ cố định. Dùng ô Chọn ngày để đến một
-ngày cụ thể. Trên điện thoại cuộn ngang lịch tuần hoặc chọn chế độ Ngày.
+cuộn riêng với hàng ngày và cột giờ cố định. Vuốt ngang bằng hai ngón trên
+trackpad trong chế độ Tuần để xem ngày trước hoặc sau. Trên điện thoại, vuốt
+ngang lịch tuần hoặc chọn chế độ Ngày. Mở Tùy chọn lịch để chọn ngày cụ thể
+hoặc lọc theo trạng thái Task.
 
 Nhấn ＋ Time Block hoặc nhấn một ô giờ để chọn Task và lên lịch. Kéo block
 để đổi ngày/giờ. Kéo cạnh dưới để thay đổi thời lượng theo bước 15 phút.

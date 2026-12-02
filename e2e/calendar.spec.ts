@@ -55,11 +55,14 @@ test('calendar first navigation, manual scheduling, edit, colors, restore and re
     'rgb(251, 191, 36)',
   );
   await page.getByLabel('Chế độ lịch').selectOption('day');
+  const options = page.getByLabel('Tùy chọn lịch', { exact: true });
+  await options.click();
   const date = page.getByLabel('Chọn ngày', { exact: true });
   await date.fill('2026-10-27');
   await expect(page.getByLabel('Lịch 27/10', { exact: true })).toBeVisible();
   await expect(page.locator('.time-block')).toHaveCount(0);
   await date.fill('2026-10-26');
+  await options.click();
   await expect(page.locator('.day-column')).toHaveCount(1);
   await expect(page.locator('.time-block')).toHaveCount(1);
   await page.getByLabel('Chế độ lịch').selectOption('month');
@@ -197,12 +200,12 @@ test('the hour grid contains scrolling, keeps its labels fixed and restores the 
   await page.goto('/');
   const grid = page.getByRole('region', { name: 'Bảng giờ', exact: true });
   await expect(grid).toHaveCSS('overscroll-behavior', 'contain');
-  await grid.evaluate((element) => {
-    element.scrollIntoView({ block: 'center', inline: 'nearest' });
-    element.scrollTop = 0;
-  });
-  const pageTop = await page.evaluate(() => window.scrollY);
-  expect(pageTop).toBeGreaterThan(0);
+  await grid.evaluate((element) => (element.scrollTop = 0));
+  expect(
+    await page.evaluate(
+      () => document.documentElement.scrollHeight <= innerHeight,
+    ),
+  ).toBe(true);
   const box = (await grid.boundingBox())!;
   await page.mouse.move(box.x + box.width / 2, box.y + 100);
   await page.mouse.wheel(0, -500);
@@ -212,7 +215,7 @@ test('the hour grid contains scrolling, keeps its labels fixed and restores the 
         requestAnimationFrame(() => requestAnimationFrame(() => resolve())),
       ),
   );
-  expect(await page.evaluate(() => window.scrollY)).toBe(pageTop);
+  expect(await page.evaluate(() => window.scrollY)).toBe(0);
 
   const corner = grid.locator('.hours-heading');
   const day = grid.locator('.day-heading.today');
@@ -222,7 +225,7 @@ test('the hour grid contains scrolling, keeps its labels fixed and restores the 
   const hoursLeft = (await hours.boundingBox())!.x;
   await grid.evaluate((element) => {
     element.scrollTop = 510;
-    element.scrollLeft = 200;
+    element.scrollLeft += 80;
   });
   await expect
     .poll(() => grid.evaluate((element) => element.scrollTop))
@@ -241,6 +244,83 @@ test('the hour grid contains scrolling, keeps its labels fixed and restores the 
   await expect
     .poll(() => grid.evaluate((element) => element.scrollTop))
     .toBe(510);
+});
+
+test('horizontal trackpad scrolling crosses weeks in both directions without moving the page or resetting the hour', async ({
+  page,
+}) => {
+  await page.goto('/');
+  await page.evaluate(() => {
+    const task = {
+      id: 'next-week',
+      title: 'Hẹn thứ Hai tuần sau',
+      notes: '',
+      group: 'schedule',
+      completed: false,
+      color: '',
+    };
+    localStorage.setItem(
+      'lbd-focus-v2-tasks',
+      JSON.stringify({ version: 1, tasks: [task] }),
+    );
+    const start = +new Date(2026, 10, 2, 9);
+    localStorage.setItem(
+      'lbd-focus-v2-planner',
+      JSON.stringify({
+        version: 1,
+        preferences: { weekStart: 1, blockMinutes: 60 },
+        blocks: [
+          {
+            id: 'next-monday',
+            taskId: task.id,
+            title: task.title,
+            start,
+            end: start + 3600000,
+            color: '',
+          },
+        ],
+      }),
+    );
+  });
+  await page.reload();
+  const grid = page.getByRole('region', { name: 'Bảng giờ', exact: true });
+  const monday = page.getByRole('button', {
+    name: 'Time Block Hẹn thứ Hai tuần sau',
+  });
+  await expect(monday).toHaveCount(0);
+  const rail = page.locator('.calendar-rail');
+  const railPosition = await rail.boundingBox();
+  const top = 420;
+  const left = await grid.evaluate((element, top) => {
+    element.scrollTop = top;
+    return element.scrollLeft;
+  }, top);
+  const weekWidth = Math.round(left / 2);
+  const dayWidth = Math.round(weekWidth / 7);
+  const box = (await grid.boundingBox())!;
+  await page.mouse.move(box.x + box.width / 2, box.y + 100);
+  await page.mouse.wheel(dayWidth, 0);
+  await expect(page.locator('.calendar-title')).toContainText('27/10 – 02/11');
+  await page.mouse.wheel(weekWidth - dayWidth, 0);
+  await expect(page.locator('.calendar-title')).toContainText('02/11 – 08/11');
+  await expect(monday).toBeInViewport();
+  await expect
+    .poll(() => grid.evaluate((element) => element.scrollLeft))
+    .toBe(left);
+  expect(await grid.evaluate((element) => element.scrollTop)).toBe(top);
+  expect(await page.evaluate(() => window.scrollY)).toBe(0);
+  expect(await rail.boundingBox()).toEqual(railPosition);
+  await page.mouse.wheel(0, 120);
+  await expect
+    .poll(() => grid.evaluate((element) => element.scrollTop))
+    .toBeGreaterThan(top);
+  await expect(page.locator('.calendar-title')).toContainText('02/11 – 08/11');
+  await page.mouse.wheel(-weekWidth, 0);
+  await expect(page.locator('.calendar-title')).toContainText('26/10 – 01/11');
+  await expect(monday).toHaveCount(0);
+  await expect
+    .poll(() => grid.evaluate((element) => element.scrollLeft))
+    .toBe(left);
 });
 
 test('linked focus continues across navigation and reload and reports actual', async ({

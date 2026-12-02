@@ -200,6 +200,7 @@ test('completed calendar status follows the source task on every block and all v
   await expect(page.locator('.time-block .block-completed-label')).toHaveCount(
     2,
   );
+  await page.getByLabel('Tùy chọn lịch', { exact: true }).click();
   await page
     .getByLabel('Trạng thái Task', { exact: true })
     .selectOption('pending');

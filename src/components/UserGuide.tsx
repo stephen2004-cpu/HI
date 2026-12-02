@@ -23,7 +23,8 @@ const sections = [
   {
     title: 'Calendar',
     steps: [
-      'Mở Lịch, chọn chế độ ngày, tuần hoặc tháng. Dùng ô Chọn ngày hoặc các nút chuyển thời gian để đến ngày cần xem. Cuộn bên trong bảng giờ để xem đủ 24 giờ.',
+      'Mở Lịch và chọn Ngày, Tuần hoặc Tháng. Trong chế độ Tuần, vuốt ngang bằng hai ngón trên trackpad để xem các ngày trước hoặc sau. Cuộn dọc trong bảng để xem đủ 24 giờ.',
+      'Dùng Hôm nay hoặc các nút mũi tên để chuyển nhanh. Mở Tùy chọn lịch để chọn ngày cụ thể hoặc lọc theo trạng thái Task.',
       'Nhấn ＋ Time Block hoặc nhấn một ô giờ, chọn Task và nhập giờ bắt đầu, kết thúc rồi lưu.',
       'Kéo Time Block để đổi ngày, giờ hoặc kéo cạnh dưới để đổi thời lượng. Nhấn nút sửa để nhập giờ chính xác và chọn nhóm ưu tiên cho Task liên kết.',
       'Nhấn Time Block của Task để mở Focus cho việc đó. Planned Time được tính từ thời lượng đã lên lịch; màu của block theo Task.',
@@ -69,6 +70,7 @@ export default function UserGuide() {
         ref={trigger}
         type="button"
         className="button guide-trigger"
+        aria-label="Hướng dẫn sử dụng"
         aria-haspopup="dialog"
         aria-expanded={open}
         aria-controls="user-guide"
