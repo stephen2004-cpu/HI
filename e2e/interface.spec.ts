@@ -167,10 +167,12 @@ test('all seven screens and account panel remain usable at narrow widths', async
     'Thống kê',
     'Cài đặt',
   ]) {
-    await page
+    const button = page
       .getByRole('navigation')
-      .getByRole('button', { name, exact: true })
-      .click();
+      .getByRole('button', { name, exact: true });
+    await button.focus();
+    await button.press('Enter');
+    await expect(button).toBeFocused();
     await expect(page.locator('main')).toBeVisible();
     expect(
       await page.evaluate(

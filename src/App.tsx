@@ -782,9 +782,12 @@ export default function App() {
           <UserGuide />
         </div>
       </header>
-      {onCalendar ? (
-        <aside className="calendar-rail">
-          {navigation}
+      <div
+        className={onCalendar ? 'calendar-rail' : 'app-navigation'}
+        role={onCalendar ? 'complementary' : undefined}
+      >
+        {navigation}
+        {onCalendar && (
           <div className="calendar-sidebar">
             <ul
               className="calendar-priorities"
@@ -799,10 +802,8 @@ export default function App() {
               ))}
             </ul>
           </div>
-        </aside>
-      ) : (
-        navigation
-      )}
+        )}
+      </div>
       {run && screen !== 'Focus' && (
         <button className="running-banner" onClick={() => navigate('Focus')}>
           Focus {run.status === 'paused' ? 'tạm dừng' : 'đang chạy'} · {hh}:{mm}

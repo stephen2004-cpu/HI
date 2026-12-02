@@ -1697,6 +1697,9 @@ body:has(.app-shell--calendar) {
   padding: 4px 10px;
   font-size: 12px;
 }
+.app-navigation {
+  display: contents;
+}
 .calendar-rail {
   grid-area: rail;
   min-width: 0;
