@@ -28,7 +28,9 @@ test('task setup, calendar to workspace, live edits and outcome remain after rel
     .getByRole('navigation')
     .getByRole('button', { name: 'Lịch', exact: true })
     .click();
-  await page.locator('.unscheduled-task').click();
+  await page
+    .getByRole('button', { name: '＋ Time Block', exact: true })
+    .click();
   await page
     .getByRole('dialog')
     .getByRole('button', { name: 'Lưu Time Block', exact: true })

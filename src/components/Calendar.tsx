@@ -1,6 +1,7 @@
 import useCalendarSelection from '../useCalendarSelection';
-import { useRef, useState, useEffect } from 'react';
+import { useRef, useState, useEffect, useLayoutEffect } from 'react';
 import { groups, plannedTask, type Task } from '../tasks';
+import { localDate, validDate } from '../habits';
 import useCurrentTime from '../useCurrentTime';
 import { localNowPosition } from '../currentTime';
 import {
@@ -43,8 +44,7 @@ export default function Calendar({
 }: Props) {
   const now = useCurrentTime();
   const scroll = useRef<HTMLDivElement>(null);
-  const scrolled = useRef(false);
-  const [miniOpen, setMiniOpen] = useState(() => window.innerWidth > 800);
+  const scrollTop = useRef<number | null>(null);
   const [completion, setCompletion] = useState('all');
   const blocks = planner.blocks.filter(
     (b) =>
@@ -96,20 +96,23 @@ export default function Calendar({
   useEffect(() => {
     onRange?.(rangeStart, rangeEnd);
   }, [+rangeStart, +rangeEnd, recurrenceToken]);
-  // One initial vertical scroll per mounted Calendar, never follow the clock/user scroll.
-  useEffect(() => {
+  useLayoutEffect(() => {
+    if (scroll.current && scrollTop.current !== null)
+      scroll.current.scrollTop = scrollTop.current;
+  }, [view]);
+  // Start near the current hour until the user has a scroll position.
+  useLayoutEffect(() => {
     if (
-      scrolled.current ||
-      view === 'month' ||
-      !days.some((d) => localNowPosition(d, now) !== null) ||
-      !scroll.current
+      !scroll.current ||
+      scrollTop.current !== null ||
+      !days.some((d) => localNowPosition(d, now) !== null)
     )
       return;
     scroll.current.scrollTop = Math.max(
       0,
       now.getHours() * 60 + now.getMinutes() - 120,
     );
-    scrolled.current = true;
+    scrollTop.current = scroll.current.scrollTop;
   }, [
     view,
     +rangeStart,
@@ -169,6 +172,9 @@ export default function Calendar({
   };
   const drop = (e: React.DragEvent, day: Date) => {
     e.preventDefault();
+    const blockId = e.dataTransfer.getData('application/lbd-block');
+    const block = planner.blocks.find((b) => b.id === blockId);
+    if (!block) return;
     const target = e.currentTarget.getBoundingClientRect();
     const minutes = Math.max(
       0,
@@ -176,117 +182,29 @@ export default function Calendar({
     );
     const start = new Date(day);
     start.setMinutes(minutes);
-    const blockId = e.dataTransfer.getData('application/lbd-block');
-    const block = planner.blocks.find((b) => b.id === blockId);
-    if (block)
-      persist(
-        planner.blocks.map((b) =>
-          b.id === block.id
-            ? { ...b, start: +start, end: +start + (b.end - b.start) }
-            : b,
-        ),
-      );
-    else {
-      const id = e.dataTransfer.getData('application/lbd-task');
-      if (tasks.some((t) => t.id === id)) {
-        const t = tasks.find((t) => t.id === id)!;
-        persist([
-          ...planner.blocks,
-          {
-            id: crypto.randomUUID(),
-            taskId: id,
-            title: t.title,
-            start: +start,
-            end:
-              +start +
-              (t.timing
-                ? plannedTask(t).total * 1000
-                : planner.preferences.blockMinutes * 60000),
-            color: '',
-          },
-        ]);
-      }
-    }
+    persist(
+      planner.blocks.map((b) =>
+        b.id === block.id
+          ? { ...b, start: +start, end: +start + (b.end - b.start) }
+          : b,
+      ),
+    );
   };
-  const mini = (
-    <div className="mini-month">
-      <strong>
-        {date.toLocaleDateString('vi-VN', { month: 'long', year: 'numeric' })}
-      </strong>
-      <div className="mini-days">
-        {Array.from({ length: 7 }, (_, i) => (
-          <small key={i}>
-            {
-              ['CN', 'T2', 'T3', 'T4', 'T5', 'T6', 'T7'][
-                (i + planner.preferences.weekStart) % 7
-              ]
-            }
-          </small>
-        ))}
-        {monthDays.map((d) => (
-          <button
-            key={+d}
-            className={`${d.getMonth() !== date.getMonth() ? 'muted' : ''} ${+d === +date ? 'chosen' : ''}`}
-            aria-label={`Chọn ngày ${shortDate(d)}`}
-            onClick={() => setDate(d)}
-          >
-            {d.getDate()}
-          </button>
-        ))}
-      </div>
-    </div>
-  );
   return (
     <section className="calendar-screen" aria-label="Lịch công việc">
       <aside className="calendar-sidebar">
-        <details
-          className="mini-container"
-          open={miniOpen}
-          onToggle={(e) => setMiniOpen(e.currentTarget.open)}
-        >
-          <summary>Lịch tháng nhỏ</summary>
-          {mini}
-        </details>
-        <div
+        <ul
           className="calendar-priorities"
+          role="list"
           aria-label="Nhóm ưu tiên Eisenhower"
         >
           {groups.map((g) => (
-            <span key={g.id}>
-              <i style={{ background: g.color }} />
+            <li key={g.id}>
+              <i aria-hidden="true" style={{ background: g.color }} />
               {g.name}
-            </span>
+            </li>
           ))}
-        </div>
-        <h3>Task chưa lên lịch</h3>
-        <p className="muted">Kéo vào lịch hoặc bấm để nhập giờ.</p>
-        {tasks
-          .filter(
-            (t) =>
-              !t.completed && !planner.blocks.some((b) => b.taskId === t.id),
-          )
-          .map((t) => (
-            <button
-              key={t.id}
-              className="unscheduled-task"
-              draggable={!locked}
-              onDragStart={(e) =>
-                e.dataTransfer.setData('application/lbd-task', t.id)
-              }
-              onClick={() => newBlock(t.id)}
-            >
-              {t.title}
-              {t.repeatDate ? ` · ${t.repeatDate}` : ''}
-              <span>＋</span>
-            </button>
-          ))}
-        <button
-          className="button outline"
-          disabled={locked || !tasks.length}
-          onClick={() => newBlock()}
-        >
-          Lên lịch Task
-        </button>
+        </ul>
       </aside>
       <div className="calendar-main">
         {planner.blocks.some((a, i) =>
@@ -301,7 +219,6 @@ export default function Calendar({
         )}
         <div className="calendar-toolbar">
           <div>
-            <div className="eyebrow">KHÔNG GIAN THỜI GIAN</div>
             <h1>Lịch của bạn</h1>
             <p>
               {view === 'week'
@@ -334,6 +251,17 @@ export default function Calendar({
             >
               →
             </button>
+            <label>
+              Chọn ngày
+              <input
+                type="date"
+                value={localDate(date)}
+                onChange={(e) => {
+                  if (validDate(e.target.value))
+                    setDate(dayStart(new Date(`${e.target.value}T12:00:00`)));
+                }}
+              />
+            </label>
             <label>
               Trạng thái Task
               <select
@@ -374,7 +302,12 @@ export default function Calendar({
           </p>
         )}
         {view === 'month' ? (
-          <div className="month-grid">
+          <div
+            className="month-grid"
+            role="region"
+            aria-label="Lịch tháng"
+            tabIndex={0}
+          >
             {monthDays.map((d) => (
               <section
                 key={+d}
@@ -418,14 +351,23 @@ export default function Calendar({
             ))}
           </div>
         ) : (
-          <div className="calendar-scroll" ref={scroll}>
+          <div
+            className="calendar-scroll"
+            role="region"
+            aria-label="Bảng giờ"
+            tabIndex={0}
+            ref={scroll}
+            onScroll={(e) => {
+              scrollTop.current = e.currentTarget.scrollTop;
+            }}
+          >
             <div
               className={`time-calendar ${view === 'day' ? 'single-day' : ''}`}
               style={{
                 gridTemplateColumns: `52px repeat(${days.length}, minmax(100px, 1fr))`,
               }}
             >
-              <div className="day-heading">Giờ</div>
+              <div className="day-heading hours-heading">Giờ</div>
               {days.map((d) => (
                 <div
                   className={`day-heading ${+d === +dayStart(now) ? 'today' : ''}`}

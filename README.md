@@ -137,11 +137,11 @@ lập; kéo thả cảm ứng trên thiết bị thật cần kiểm tra thủ c
 Bảy màn hình riêng: Lịch (mặc định), Task, Thói quen, Focus, Tổng quan, Thống kê,
 Cài đặt. Hash navigation giữ màn hình sau khi tải lại; timer vẫn chạy khi
 chuyển màn hình. Tuần mặc định bắt đầu thứ Hai, có đủ bảy ngày, trục 24 giờ
-cuộn được. Trên điện thoại cuộn ngang lịch tuần hoặc chọn Ngày; lịch tháng
-nhỏ có thể mở/thu gọn để dành chỗ cho lịch chính.
+cuộn riêng với hàng ngày và cột giờ cố định. Dùng ô Chọn ngày để đến một
+ngày cụ thể. Trên điện thoại cuộn ngang lịch tuần hoặc chọn chế độ Ngày.
 
-Kéo Task chưa lên lịch vào lịch để tạo block (mặc định 60 phút). Kéo block
-để đổi ngày/giờ, kéo cạnh dưới để thay đổi thời lượng theo bước 15 phút.
+Nhấn ＋ Time Block hoặc nhấn một ô giờ để chọn Task và lên lịch. Kéo block
+để đổi ngày/giờ. Kéo cạnh dưới để thay đổi thời lượng theo bước 15 phút.
 Bấm block để chỉnh bằng ngày/giờ thủ công, chọn Task khác, màu riêng, xóa
 có xác nhận hoặc mở Focus cho Task. Form cũng cho phép thêm nhiều block
 cho cùng Task. Block chồng lấn hiển thị theo cột, block qua nửa đêm được
@@ -332,8 +332,9 @@ Không tự chạy migration hoặc triển khai lên Production.
 
 ## Eisenhower theo ngày / tuần / tháng
 
-Trang Task mặc định xem hôm nay, gộp nhiều Time Block thành một thẻ, tách riêng
-Task chưa lên lịch và quá hạn. Có bộ lọc trạng thái, số lượng theo nhóm, thu gọn
+Trang Task mặc định xem hôm nay, gộp nhiều Time Block thành một thẻ và có mục
+Task chưa lên lịch. Thẻ quá hạn có nhãn trong khoảng ngày tương ứng. Có bộ lọc
+trạng thái, số lượng theo nhóm, thu gọn
 nhóm và mở Calendar để chủ động lên lịch. Không có migration hay khóa lưu trữ mới.
 Xem [quy tắc ngày, Habit, dữ liệu và trạng thái logo Chim Ưng](docs/task-periods.md).
 

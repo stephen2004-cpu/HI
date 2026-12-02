@@ -117,8 +117,15 @@ test('calendar drag affordances cancel cleanly without changing data or hour geo
     .getByRole('navigation')
     .getByRole('button', { name: 'Lịch', exact: true })
     .click();
+  await page
+    .getByRole('button', { name: '＋ Time Block', exact: true })
+    .click();
+  await page
+    .getByRole('dialog')
+    .getByRole('button', { name: 'Lưu Time Block', exact: true })
+    .click();
   const before = await stored(page),
-    source = page.locator('.unscheduled-task'),
+    source = page.locator('.time-block'),
     column = page.locator('.day-column').first();
   const bounds = (await column.boundingBox())!,
     transfer = await page.evaluateHandle(() => new DataTransfer());

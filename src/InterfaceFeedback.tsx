@@ -115,9 +115,7 @@ export default function InterfaceFeedback() {
       endDrag();
       const source =
         event.target instanceof Element
-          ? event.target.closest<HTMLElement>(
-              '.time-block,.unscheduled-task,.task-card',
-            )
+          ? event.target.closest<HTMLElement>('.time-block,.task-card')
           : null;
       if (source?.getAttribute('draggable') === 'true') {
         dragged = source;

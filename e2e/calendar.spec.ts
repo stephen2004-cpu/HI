@@ -21,32 +21,42 @@ test('calendar first navigation, manual scheduling, edit, colors, restore and re
     .getByRole('navigation')
     .getByRole('button', { name: 'Lịch', exact: true })
     .click();
-  await page.getByRole('button', { name: 'Lập trình lịch ＋' }).click();
+  const sidebar = page.locator('.calendar-sidebar');
+  await expect(sidebar.getByRole('listitem')).toHaveText([
+    'Làm ngay',
+    'Lên lịch',
+    'Ủy quyền',
+    'Loại bỏ',
+  ]);
+  await expect(sidebar.getByText('Task chưa lên lịch')).toHaveCount(0);
+  await expect(sidebar.getByRole('button')).toHaveCount(0);
+  await page
+    .getByRole('button', { name: '＋ Time Block', exact: true })
+    .click();
   const dialog = page.getByRole('dialog');
+  await expect(
+    dialog.getByLabel('Task liên kết').locator('option:checked'),
+  ).toHaveText('Lập trình lịch');
   await dialog.getByLabel('Bắt đầu', { exact: true }).fill('2026-10-26T09:00');
   await dialog.getByLabel('Kết thúc', { exact: true }).fill('2026-10-26T10:30');
   await dialog.getByLabel('Màu Time Block').fill('#cc7799');
   await dialog
     .getByRole('button', { name: 'Lưu Time Block', exact: true })
     .click();
-  if (test.info().project.name === 'mobile')
-    await page.getByText('Lịch tháng nhỏ', { exact: true }).click();
-  await page
-    .getByRole('button', { name: 'Chọn ngày 26/10', exact: true })
-    .click();
   await expect(page.locator('.time-block')).toHaveCount(1);
   await page.reload();
-  if (test.info().project.name === 'mobile')
-    await page.getByText('Lịch tháng nhỏ', { exact: true }).click();
-  await page
-    .getByRole('button', { name: 'Chọn ngày 26/10', exact: true })
-    .click();
   await expect(page.locator('.time-block')).toHaveCSS(
     'background-color',
     'rgb(204, 119, 153)',
   );
   await page.getByLabel('Chế độ lịch').selectOption('day');
+  const date = page.getByLabel('Chọn ngày', { exact: true });
+  await date.fill('2026-10-27');
+  await expect(page.getByLabel('Lịch 27/10', { exact: true })).toBeVisible();
+  await expect(page.locator('.time-block')).toHaveCount(0);
+  await date.fill('2026-10-26');
   await expect(page.locator('.day-column')).toHaveCount(1);
+  await expect(page.locator('.time-block')).toHaveCount(1);
   await page.getByLabel('Chế độ lịch').selectOption('month');
   await expect(page.locator('.month-grid > section')).toHaveCount(42);
   await page.getByRole('button', { name: '26/10', exact: true }).click();
@@ -86,6 +96,59 @@ test('calendar first navigation, manual scheduling, edit, colors, restore and re
     ),
   ).toBe(true);
 });
+
+test('the hour grid contains scrolling, keeps its labels fixed and restores the viewed hour', async ({
+  page,
+}) => {
+  await page.goto('/');
+  const grid = page.getByRole('region', { name: 'Bảng giờ', exact: true });
+  await expect(grid).toHaveCSS('overscroll-behavior', 'contain');
+  await grid.evaluate((element) => {
+    element.scrollIntoView({ block: 'center', inline: 'nearest' });
+    element.scrollTop = 0;
+  });
+  const pageTop = await page.evaluate(() => window.scrollY);
+  expect(pageTop).toBeGreaterThan(0);
+  const box = (await grid.boundingBox())!;
+  await page.mouse.move(box.x + box.width / 2, box.y + 100);
+  await page.mouse.wheel(0, -500);
+  await page.evaluate(
+    () =>
+      new Promise<void>((resolve) =>
+        requestAnimationFrame(() => requestAnimationFrame(() => resolve())),
+      ),
+  );
+  expect(await page.evaluate(() => window.scrollY)).toBe(pageTop);
+
+  const corner = grid.locator('.hours-heading');
+  const day = grid.locator('.day-heading.today');
+  const hours = grid.locator('.hours-axis');
+  const before = (await corner.boundingBox())!;
+  const dayTop = (await day.boundingBox())!.y;
+  const hoursLeft = (await hours.boundingBox())!.x;
+  await grid.evaluate((element) => {
+    element.scrollTop = 510;
+    element.scrollLeft = 200;
+  });
+  await expect
+    .poll(() => grid.evaluate((element) => element.scrollTop))
+    .toBe(510);
+  const after = (await corner.boundingBox())!;
+  expect(after.x).toBeCloseTo(before.x);
+  expect(after.y).toBeCloseTo(before.y);
+  expect((await day.boundingBox())!.y).toBeCloseTo(dayTop);
+  expect((await hours.boundingBox())!.x).toBeCloseTo(hoursLeft);
+  const view = page.getByLabel('Chế độ lịch', { exact: true });
+  await view.selectOption('month');
+  await expect(
+    page.getByRole('region', { name: 'Lịch tháng', exact: true }),
+  ).toHaveCSS('overscroll-behavior', 'contain');
+  await view.selectOption('day');
+  await expect
+    .poll(() => grid.evaluate((element) => element.scrollTop))
+    .toBe(510);
+});
+
 test('linked focus continues across navigation and reload and reports actual', async ({
   page,
 }) => {
@@ -130,7 +193,7 @@ test('linked focus continues across navigation and reload and reports actual', a
     page.getByRole('row').filter({ hasText: 'Focus task' }),
   ).toContainText('2 giây');
 });
-test('task drop, block move and resize persist independently of task priority', async ({
+test('scheduling from an hour slot, moving and resizing a block preserve task priority', async ({
   page,
 }) => {
   await page.goto('/#Task');
@@ -140,15 +203,16 @@ test('task drop, block move and resize persist independently of task priority', 
     .getByRole('navigation')
     .getByRole('button', { name: 'Lịch', exact: true })
     .click();
-  const task = page.locator('.unscheduled-task');
-  const transfer = await page.evaluateHandle(() => new DataTransfer());
-  await task.dispatchEvent('dragstart', { dataTransfer: transfer });
-  const column = page.locator('.day-column').first();
-  const box = (await column.boundingBox())!;
-  await column.dispatchEvent('drop', {
-    dataTransfer: transfer,
-    clientY: box.y + 540,
-  });
+  await page
+    .getByRole('button', { name: 'Lên lịch 26/10 9:00', exact: true })
+    .click();
+  const dialog = page.getByRole('dialog');
+  await expect(dialog.getByLabel('Bắt đầu', { exact: true })).toHaveValue(
+    '2026-10-26T09:00',
+  );
+  await dialog
+    .getByRole('button', { name: 'Lưu Time Block', exact: true })
+    .click();
   await expect(page.locator('.time-block')).toHaveCount(1);
   const original = await page.evaluate(
     () => JSON.parse(localStorage.getItem('lbd-focus-v2-planner')!).blocks[0],

@@ -1653,45 +1653,14 @@ footer p {
 }
 .calendar-screen {
   display: grid;
-  grid-template-columns: 220px minmax(0, 1fr);
+  grid-template-columns: 160px minmax(0, 1fr);
   gap: 24px;
 }
 .calendar-sidebar {
-  border-right: 1px solid var(--line);
-  padding-right: 20px;
-}
-.mini-days {
-  display: grid;
-  grid-template-columns: repeat(7, minmax(0, 1fr));
-  gap: 2px;
-  margin: 15px 0 28px;
-  text-align: center;
-}
-.mini-days button {
-  padding: 6px 0;
-  background: transparent;
-  border: 0;
-  border-radius: 6px;
-  font-size: 12px;
-}
-.mini-days .chosen {
-  background: var(--gold);
-  color: #121212;
+  align-self: start;
 }
 .muted {
   color: var(--muted);
-}
-.unscheduled-task {
-  display: flex;
-  justify-content: space-between;
-  text-align: left;
-  width: 100%;
-  background: var(--raised);
-  border: 1px solid var(--line);
-  border-radius: 8px;
-  padding: 12px;
-  margin: 8px 0;
-  overflow-wrap: anywhere;
 }
 .calendar-main {
   min-width: 0;
@@ -1701,6 +1670,9 @@ footer p {
 .planner-settings h1 {
   font-size: clamp(25px, 3vw, 36px);
   margin: 8px 0;
+}
+.calendar-toolbar p {
+  margin: 4px 0 0;
 }
 .calendar-toolbar {
   display: flex;
@@ -1721,13 +1693,17 @@ footer p {
   display: grid;
   gap: 4px;
 }
-.calendar-controls select {
+.calendar-controls :is(select, input) {
   padding: 8px;
 }
-.calendar-scroll {
+.calendar-scroll,
+.month-grid {
   max-height: 72vh;
-  min-height: 400px;
+  max-height: 72dvh;
   overflow: auto;
+  overscroll-behavior: contain;
+}
+.calendar-scroll {
   border: 1px solid var(--line);
   border-radius: 12px;
 }
@@ -1742,7 +1718,7 @@ footer p {
 .day-heading {
   position: sticky;
   top: 0;
-  z-index: 3;
+  z-index: 5;
   background: var(--raised);
   text-align: center;
   padding: 10px 2px;
@@ -1759,6 +1735,14 @@ footer p {
 }
 .hours-axis {
   height: 1440px;
+  position: sticky;
+  left: 0;
+  z-index: 5;
+  background: var(--surface);
+}
+.hours-heading {
+  left: 0;
+  z-index: 6;
 }
 .hours-axis > div {
   height: 60px;
@@ -1819,7 +1803,6 @@ footer p {
 .month-grid {
   display: grid;
   grid-template-columns: repeat(7, minmax(0, 1fr));
-  overflow: auto;
   border: 1px solid var(--line);
   border-radius: 10px;
 }
@@ -1926,29 +1909,7 @@ footer p {
 }
 @media (max-width: 800px) {
   .calendar-screen {
-    grid-template-columns: 1fr;
-  }
-  .calendar-sidebar {
-    border: 0;
-    padding: 0;
-  }
-  .mini-month {
-    max-width: 280px;
-  }
-  .calendar-sidebar {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: start;
-    gap: 10px;
-  }
-  .calendar-sidebar h3,
-  .calendar-sidebar > p {
-    width: 100%;
-    margin: 0;
-  }
-  .unscheduled-task {
-    width: auto;
-    max-width: 100%;
+    grid-template-columns: minmax(0, 1fr);
   }
   .app-nav {
     display: grid;
@@ -1994,31 +1955,10 @@ footer p {
   background: var(--raised);
   border: 1px solid var(--line);
 }
-.calendar-toolbar .eyebrow {
-  justify-content: flex-start;
-}
-.mini-container > summary {
-  display: none;
-}
-.mini-container:not([open]) > .mini-month {
-  display: block;
-}
 @media (max-width: 800px) {
   .app-nav {
     margin-left: 20px;
     margin-right: 20px;
-  }
-  .mini-container {
-    width: 100%;
-  }
-  .mini-container > summary {
-    display: list-item;
-    cursor: pointer;
-    color: var(--gold);
-    padding: 8px 0;
-  }
-  .mini-container:not([open]) > .mini-month {
-    display: none;
   }
 }
 .task-setup {
@@ -2599,25 +2539,25 @@ main:has(.linked-focus) {
 }
 .calendar-sidebar {
   background: linear-gradient(180deg, #131516, #0c0d0e);
-  padding: 18px;
+  padding: 14px 16px;
   border: 1px solid #25282a;
   border-radius: 14px;
 }
 .calendar-priorities {
   display: grid;
   gap: 10px;
-  border-top: 1px solid var(--line);
-  border-bottom: 1px solid var(--line);
-  padding: 16px 0;
-  margin-bottom: 24px;
+  list-style: none;
+  padding: 0;
+  margin: 0;
   font-size: 12px;
 }
-.calendar-priorities span {
+.calendar-priorities li {
   display: flex;
   align-items: center;
   gap: 10px;
 }
 .calendar-priorities i {
+  flex: none;
   width: 9px;
   height: 9px;
   border-radius: 50%;
@@ -2860,16 +2800,8 @@ main:has(.linked-focus) {
   .linked-focus .clock {
     font-size: clamp(58px, 15vw, 88px);
   }
-  .calendar-sidebar {
-    padding: 14px;
-  }
   .calendar-priorities {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 10px 16px;
-    width: 100%;
-    margin: 0;
-    font-size: 11px;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
   }
   .habit-heading {
     align-items: start;

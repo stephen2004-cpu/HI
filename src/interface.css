@@ -346,24 +346,10 @@ input[type='checkbox']:disabled {
 }
 /* Calendar: no transforms, padding or timeline geometry changes on hour slots or blocks. */
 .calendar-sidebar {
-  padding: 20px;
   background: linear-gradient(165deg, #1c1c17, #11120f);
-}
-.calendar-priorities {
-  border-color: var(--ui-edge);
-  font-size: 11px;
 }
 .calendar-priorities i {
   box-shadow: 0 0 0 3px #ffffff09;
-}
-.mini-days button {
-  transition:
-    background var(--ui-fast),
-    color var(--ui-fast);
-}
-.mini-days .chosen {
-  box-shadow: 0 2px 0 var(--ui-gold-edge);
-  font-weight: 600;
 }
 .calendar-controls {
   gap: 10px;
@@ -413,18 +399,6 @@ input[type='checkbox']:disabled {
 }
 .time-block:active {
   cursor: grabbing;
-}
-.unscheduled-task {
-  border-radius: 12px;
-  border-color: var(--ui-edge);
-  background: #20211b;
-  box-shadow: 0 3px 0 #080907;
-  transition:
-    border-color var(--ui-fast),
-    box-shadow var(--ui-fast);
-}
-.unscheduled-task:hover {
-  border-color: var(--gold);
 }
 [data-ui-drag-source] {
   opacity: 0.48;
@@ -742,10 +716,11 @@ footer {
     font-size: 12px;
   }
   .calendar-screen {
-    gap: 22px;
+    gap: 14px;
   }
-  .calendar-sidebar {
-    padding: 18px;
+  .calendar-toolbar {
+    gap: 12px;
+    margin-bottom: 14px;
   }
   .calendar-controls {
     row-gap: 14px;
