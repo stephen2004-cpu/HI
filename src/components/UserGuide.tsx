@@ -14,7 +14,7 @@ const sections = [
     title: 'Task & Eisenhower',
     steps: [
       'Mở Task, nhấn Tạo Task, nhập nội dung và lưu. Bạn có thể sửa, xóa hoặc tích hoàn thành trên thẻ Task.',
-      'Chọn nhóm: Làm ngay (xanh lá), Lên lịch (vàng), Ủy quyền (xanh dương), Loại bỏ (hồng). Kéo thẻ giữa các nhóm hoặc dùng mục Chuyển nhóm. Màu tùy chỉnh không đổi nhóm ưu tiên.',
+      'Chọn nhóm Làm ngay (xanh lá), Lên lịch (vàng), Ủy quyền (xanh dương) hoặc Loại bỏ (hồng). Kéo thẻ giữa các nhóm hoặc dùng mục Chuyển nhóm để cập nhật màu thẻ và lịch.',
       'Với Task lặp, khi lưu thay đổi màu hoặc nội dung, chọn Chỉ lần này hoặc Toàn bộ chuỗi lặp. Khi xóa cũng chọn một lần hay cả chuỗi. Tiến độ mỗi ngày và lịch sử Focus được giữ riêng.',
       'Chọn Ngày, Tuần hoặc Tháng và bộ lọc trạng thái để tìm việc. Thẻ quá hạn có nhãn Quá hạn trong khoảng ngày tương ứng. Task chưa có lịch nằm ở phần Task chưa lên lịch.',
       'Dùng thao tác lên lịch trên thẻ hoặc mở Lịch để sắp xếp thời gian. Một Task có thể có nhiều Time Block.',
@@ -25,7 +25,7 @@ const sections = [
     steps: [
       'Mở Lịch, chọn chế độ ngày, tuần hoặc tháng. Dùng ô Chọn ngày hoặc các nút chuyển thời gian để đến ngày cần xem. Cuộn bên trong bảng giờ để xem đủ 24 giờ.',
       'Nhấn ＋ Time Block hoặc nhấn một ô giờ, chọn Task và nhập giờ bắt đầu, kết thúc rồi lưu.',
-      'Kéo Time Block để đổi ngày hoặc giờ; kéo cạnh dưới để đổi thời lượng. Bạn cũng có thể nhấn nút sửa trên block để nhập thời gian chính xác.',
+      'Kéo Time Block để đổi ngày, giờ hoặc kéo cạnh dưới để đổi thời lượng. Nhấn nút sửa để nhập giờ chính xác và chọn nhóm ưu tiên cho Task liên kết.',
       'Nhấn Time Block của Task để mở Focus cho việc đó. Planned Time được tính từ thời lượng đã lên lịch; màu của block theo Task.',
     ],
   },

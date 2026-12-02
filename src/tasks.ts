@@ -1,6 +1,8 @@
 import * as workspaceStorage from './workspaceStorage';
 import { validStepDocument, type ChecklistStep } from './checklist';
 import {
+  editAllTaskRepeat,
+  repeatSettings,
   validTaskRepeat,
   visibleTaskInstances,
   mergeTaskTombstones,
@@ -55,6 +57,7 @@ export type Task = {
   title: string;
   notes: string;
   group: Group;
+  /** Legacy value retained for existing workspace data. Display colors come from the group. */
   color: string;
   completed: boolean;
 };
@@ -216,6 +219,38 @@ export function writeTasks(tasks: Task[]): boolean {
 }
 export function moveTask(tasks: Task[], id: string, group: Group): Task[] {
   return tasks.map((t) => (t.id === id ? { ...t, group } : t));
+}
+
+export type TaskGroupChange = {
+  taskId: string;
+  group: Group;
+  scope: 'single' | 'all';
+};
+
+export function changeTaskGroup(
+  tasks: Task[],
+  { taskId, group, scope }: TaskGroupChange,
+  protectedIds: Set<string>,
+): Task[] {
+  const current = tasks.find((t) => t.id === taskId);
+  if (!current || current.deletedAt !== undefined || current.repeat)
+    throw Error('Task đã xóa hoặc không còn hợp lệ. Chưa lưu.');
+  if (current.group === group) return tasks;
+  if (!current.repeatSeriesId) return moveTask(tasks, taskId, group);
+  const root = tasks.find((t) => t.id === current.repeatSeriesId);
+  if (!root?.repeat || root.deletedAt !== undefined)
+    throw Error('Chuỗi Task đã xóa hoặc không còn hợp lệ. Chưa lưu.');
+  if (scope === 'all')
+    return editAllTaskRepeat(
+      tasks,
+      current,
+      { ...current, group },
+      repeatSettings(root, current.repeatDate),
+      protectedIds,
+    );
+  return tasks.map((t) =>
+    t.id === taskId ? { ...t, group, repeatOverride: true } : t,
+  );
 }
 
 export type TaskTiming = {

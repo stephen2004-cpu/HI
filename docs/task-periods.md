@@ -46,7 +46,7 @@ complete the corresponding Task.
   selected day is past. No block or date change is saved until **Lưu Time Block**.
   Rescheduling adds a new block and keeps old blocks/history; the future block
   supersedes an obsolete fallback date for filtering/overdue classification.
-- Priority changes, custom colors, checklist, Task Setup and existing CRUD remain
+- Priority changes, checklist, Task Setup and existing CRUD are
   available on every card, including the unscheduled backlog. An unscheduled card
   stays unscheduled when its priority changes; changing a quadrant is not a date
   assignment. The existing Task CRUD test now asserts that separate backlog and

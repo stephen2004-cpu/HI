@@ -22,7 +22,7 @@ const raw = (p: Page) =>
     planner: JSON.parse(localStorage.getItem('lbd-focus-v2-planner')!),
     timer: localStorage.getItem('lbd-focus-v2-timer'),
   }));
-test('scope prompt defers mutations; all-series color/metadata edits preserve private progress and future behavior', async ({
+test('scope prompt defers mutations; all-series metadata edits preserve private progress and future behavior', async ({
   page,
 }, info) => {
   await setup(page);
@@ -30,7 +30,6 @@ test('scope prompt defers mutations; all-series color/metadata edits preserve pr
   await card(page, '2026-11-14')
     .getByRole('button', { name: 'Sửa', exact: true })
     .click();
-  await page.getByLabel('Màu riêng', { exact: true }).fill('#123456');
   await page.getByLabel('Tên công việc', { exact: true }).fill('Bữa sáng');
   await page.getByRole('button', { name: 'Lưu Task', exact: true }).click();
   const choice = page.getByRole('group', { name: 'Phạm vi lưu Task lặp' });
@@ -52,9 +51,7 @@ test('scope prompt defers mutations; all-series color/metadata edits preserve pr
   const after = await raw(page);
   const repeats = after.tasks.filter((t: any) => t.repeatSeriesId);
   expect(repeats).toHaveLength(5);
-  expect(
-    repeats.every((t: any) => t.title === 'Bữa sáng' && t.color === '#123456'),
-  ).toBe(true);
+  expect(repeats.every((t: any) => t.title === 'Bữa sáng')).toBe(true);
   expect(repeats.find((t: any) => t.repeatDate === '2026-11-15')).toMatchObject(
     {
       completed: true,
@@ -96,6 +93,70 @@ test('scope prompt defers mutations; all-series color/metadata edits preserve pr
   await expect(page.locator('.task-repeat-badge')).toHaveCount(5);
   await expect(card(page, '2026-11-15').getByRole('checkbox')).toBeChecked();
 });
+
+test('Calendar priority changes can apply to one occurrence or the whole series', async ({
+  page,
+}) => {
+  await setup(page);
+  await page.goto('/#Lịch');
+  await page.getByLabel('Chế độ lịch').selectOption('day');
+  const edit = page.getByRole('button', {
+    name: 'Sửa lịch Ăn sáng',
+    exact: true,
+  });
+  const dialog = page.getByRole('dialog');
+  const priority = dialog.getByRole('group', { name: 'Nhóm ưu tiên' });
+  const scope = dialog.getByRole('group', {
+    name: 'Phạm vi chuyển nhóm Task lặp',
+  });
+  const save = dialog.getByRole('button', {
+    name: 'Lưu Time Block',
+    exact: true,
+  });
+  const before = await raw(page);
+  await edit.click();
+  await expect(priority.getByRole('radio', { name: 'Loại bỏ' })).toBeChecked();
+  await priority.getByText('Ủy quyền', { exact: true }).click();
+  await save.click();
+  await expect(scope).toBeVisible();
+  expect(await raw(page)).toEqual(before);
+  await scope.getByRole('button', { name: 'Hủy', exact: true }).click();
+  await expect(priority.getByRole('radio', { name: 'Ủy quyền' })).toBeChecked();
+  await save.click();
+  await scope.getByRole('button', { name: 'Chỉ lần này', exact: true }).click();
+  await expect(dialog).toHaveCount(0);
+  const once = await raw(page);
+  expect(
+    once.tasks.filter((t: any) => t.group === 'delegate').map((t: any) => t.id),
+  ).toEqual(['breakfast']);
+
+  await edit.click();
+  await priority.getByText('Lên lịch', { exact: true }).click();
+  await save.click();
+  await scope
+    .getByRole('button', { name: 'Toàn bộ chuỗi lặp', exact: true })
+    .click();
+  await expect(dialog).toHaveCount(0);
+  const after = await raw(page);
+  const repeats = after.tasks.filter((t: any) => t.repeatSeriesId);
+  expect(repeats).toHaveLength(5);
+  expect(repeats.every((t: any) => t.group === 'schedule')).toBe(true);
+  expect(
+    after.tasks.find((t: any) => t.repeat).repeat.rules[0].template.group,
+  ).toBe('schedule');
+  expect(repeats.find((t: any) => t.repeatDate === '2026-11-15')).toMatchObject(
+    {
+      completed: true,
+      notes: 'Ghi chú riêng',
+    },
+  );
+  expect(after.timer).toEqual(before.timer);
+  expect(after.planner.blocks).toEqual(
+    expect.arrayContaining(before.planner.blocks),
+  );
+  expect(after.planner.blocks).toHaveLength(before.planner.blocks.length);
+});
+
 test('single and whole-series deletion retain history, cancel linked blocks and stay deleted after reload', async ({
   page,
 }) => {
@@ -148,7 +209,11 @@ test('failed paired storage write rolls back the entire series edit and retains 
     .getByRole('button', { name: 'Sửa', exact: true })
     .click();
   const before = await raw(page);
-  await page.getByLabel('Màu riêng', { exact: true }).fill('#123456');
+  const priority = page.getByRole('combobox', {
+    name: 'Nhóm ưu tiên',
+    exact: true,
+  });
+  await priority.selectOption('delegate');
   await page
     .getByLabel('Ngày giờ dự kiến', { exact: true })
     .fill('2026-11-14T09:00');
@@ -173,7 +238,5 @@ test('failed paired storage write rolls back the entire series edit and retains 
     'Không lưu được Task',
   );
   expect(await raw(page)).toEqual(before);
-  await expect(page.getByLabel('Màu riêng', { exact: true })).toHaveValue(
-    '#123456',
-  );
+  await expect(priority).toHaveValue('delegate');
 });

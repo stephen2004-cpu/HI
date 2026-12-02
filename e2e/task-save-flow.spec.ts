@@ -14,7 +14,6 @@ async function create(page: Page, timed = true) {
     .getByRole('combobox', { name: 'Nhóm ưu tiên', exact: true })
     .selectOption('do');
   await page.getByLabel('Phút mỗi phiên Focus', { exact: true }).fill('60');
-  await page.getByLabel('Màu riêng', { exact: true }).fill('#bbaaff');
   if (timed)
     await page
       .getByLabel('Ngày giờ dự kiến', { exact: true })
@@ -43,7 +42,7 @@ test('one save puts a one-off Task in Eisenhower and Calendar with matching ID/c
     exact: true,
   });
   await expect(block).toBeVisible();
-  await expect(block).toHaveCSS('background-color', 'rgb(187, 170, 255)');
+  await expect(block).toHaveCSS('background-color', 'rgb(74, 222, 128)');
   await block.click();
   await expect(page.getByRole('timer')).toBeVisible();
   await expect(
@@ -148,7 +147,6 @@ test('one save schedules exactly four Tue/Fri occurrences at 15:00–17:15 with 
   await page
     .getByRole('combobox', { name: 'Nhóm ưu tiên', exact: true })
     .selectOption('do');
-  await page.getByLabel('Màu riêng', { exact: true }).fill('#bbaaff');
   await page.getByLabel('Kiểu lặp Task').selectOption('weekly');
   await page
     .getByLabel('Ngày bắt đầu Task lặp', { exact: true })
@@ -182,7 +180,7 @@ test('one save schedules exactly four Tue/Fri occurrences at 15:00–17:15 with 
   expect(
     occurrences.every(
       (t: { group: string; color: string }) =>
-        t.group === 'do' && t.color === '#bbaaff',
+        t.group === 'do' && t.color === '',
     ),
   ).toBe(true);
   await page.getByRole('button', { name: 'Tuần', exact: true }).click();
@@ -203,7 +201,7 @@ test('one save schedules exactly four Tue/Fri occurrences at 15:00–17:15 with 
   await expect(blocks).toHaveCount(2);
   await expect(blocks.nth(1)).toHaveCSS(
     'background-color',
-    'rgb(187, 170, 255)',
+    'rgb(74, 222, 128)',
   );
   await blocks.nth(1).click();
   const friday = occurrences.find(

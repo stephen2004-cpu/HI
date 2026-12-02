@@ -1853,9 +1853,58 @@ footer p {
   padding: 10px;
   width: 100%;
 }
-.block-editor input[type='color'] {
-  height: 44px;
-  padding: 4px;
+.block-priority {
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+.block-priority legend {
+  padding: 0;
+  margin-bottom: 8px;
+}
+.block-priority-options {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+.block-priority-options label {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 44px;
+  margin: 0;
+  padding: 8px 10px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--raised);
+  cursor: pointer;
+}
+.block-priority-options input[type='radio'] {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  opacity: 0;
+}
+.block-priority-options label:has(:checked) {
+  border-color: var(--priority-color);
+}
+.block-priority-options label:has(:focus-visible) {
+  outline: 2px solid var(--priority-color);
+  outline-offset: 2px;
+}
+.block-priority-swatch {
+  flex: none;
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background-color: var(--priority-color);
+}
+.block-priority-check {
+  margin-left: auto;
+  color: var(--priority-color);
 }
 .editor-actions {
   display: flex;

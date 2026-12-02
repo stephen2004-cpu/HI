@@ -36,6 +36,7 @@ import {
   type TaskRow,
 } from '../taskPeriods';
 import {
+  changeTaskGroup,
   groups,
   timingOf,
   moveTask,
@@ -310,42 +311,30 @@ export default function TaskBoard({
     try {
       const stored = readTaskStore(),
         currentPlanner = loadPlanner();
-      const current = stored.tasks.find((t) => t.id === groupChoice.id);
-      if (
-        stored.error ||
-        currentPlanner.error ||
-        !current ||
-        current.deletedAt !== undefined
-      )
+      if (stored.error || currentPlanner.error)
         throw Error('Không đọc được dữ liệu mới nhất. Chưa thay đổi Task.');
-      let next: Task[];
-      if (selectedScope === 'all') {
-        const root = stored.tasks.find((t) => t.id === current.repeatSeriesId);
-        next = editAllTaskRepeat(
-          stored.tasks,
-          current,
-          { ...current, group: groupChoice.group },
-          repeatSettings(root, current.repeatDate),
-          taskProtectedIds(),
-        );
-      } else
-        next = stored.tasks.map((t) =>
-          t.id === current.id
-            ? { ...t, group: groupChoice.group, repeatOverride: true }
-            : t,
-        );
+      const protectedIds = taskProtectedIds();
+      const next = changeTaskGroup(
+        stored.tasks,
+        {
+          taskId: groupChoice.id,
+          group: groupChoice.group,
+          scope: selectedScope,
+        },
+        protectedIds,
+      );
       const scheduled = scheduleTaskRepeats(
         next,
         currentPlanner.data,
         range.from,
         range.to,
-        taskProtectedIds(),
+        protectedIds,
       );
       if (!persistTaskCalendar(scheduled.tasks, scheduled.planner))
         throw Error('Không lưu được thay đổi. Dữ liệu cũ được giữ.');
       setTasks(readTasks().tasks);
       setGroupChoice(null);
-      if (editing === current.id)
+      if (editing === groupChoice.id)
         setDraft((previous) => ({ ...previous, group: groupChoice.group }));
       setError('');
     } catch (e) {
@@ -463,10 +452,7 @@ export default function TaskBoard({
         className={`task-card ${t.completed ? 'task-done' : ''}`}
         key={t.id}
         draggable={!loaded.error}
-        style={{
-          borderLeftColor:
-            t.color || groups.find((g) => g.id === t.group)!.color,
-        }}
+        style={{ borderLeftColor: groups.find((g) => g.id === t.group)!.color }}
         onDragStart={(e) => {
           e.dataTransfer.setData('text/plain', t.id);
           e.dataTransfer.effectAllowed = 'move';
@@ -681,10 +667,7 @@ export default function TaskBoard({
       {!editorOnly && (
         <>
           <h2 id="tasks-title">Task & Ma trận Eisenhower</h2>
-          <p>
-            Kéo công việc giữa các nhóm hoặc dùng mục “Nhóm ưu tiên”. Màu riêng
-            chỉ đổi màu thẻ.
-          </p>
+          <p>Kéo công việc giữa các nhóm hoặc dùng mục “Chuyển nhóm”.</p>
           {error && <p role="alert">{error}</p>}
           {notice && <p role="status">{notice}</p>}
 
@@ -913,23 +896,6 @@ export default function TaskBoard({
             ))}
           </select>
         </label>
-        <label>
-          Màu riêng
-          <input
-            type="color"
-            value={
-              draft.color || groups.find((g) => g.id === draft.group)!.color
-            }
-            onChange={(e) => setDraft({ ...draft, color: e.target.value })}
-          />
-        </label>
-        <button
-          type="button"
-          className="button"
-          onClick={() => setDraft({ ...draft, color: '' })}
-        >
-          Dùng màu nhóm
-        </button>
         {!draft.habitId && (
           <TaskRepeatEditor
             settings={repeat}

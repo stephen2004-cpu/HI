@@ -37,9 +37,14 @@ test('calendar first navigation, manual scheduling, edit, colors, restore and re
   await expect(
     dialog.getByLabel('Task liên kết').locator('option:checked'),
   ).toHaveText('Lập trình lịch');
+  const priority = dialog.getByRole('group', { name: 'Nhóm ưu tiên' });
+  await expect(priority.getByRole('radio')).toHaveCount(4);
+  for (const name of ['Làm ngay', 'Lên lịch', 'Ủy quyền', 'Loại bỏ'])
+    await expect(priority.getByText(name, { exact: true })).toBeVisible();
+  await expect(priority.getByRole('radio', { name: 'Làm ngay' })).toBeChecked();
+  await priority.getByText('Lên lịch', { exact: true }).click();
   await dialog.getByLabel('Bắt đầu', { exact: true }).fill('2026-10-26T09:00');
   await dialog.getByLabel('Kết thúc', { exact: true }).fill('2026-10-26T10:30');
-  await dialog.getByLabel('Màu Time Block').fill('#cc7799');
   await dialog
     .getByRole('button', { name: 'Lưu Time Block', exact: true })
     .click();
@@ -47,7 +52,7 @@ test('calendar first navigation, manual scheduling, edit, colors, restore and re
   await page.reload();
   await expect(page.locator('.time-block')).toHaveCSS(
     'background-color',
-    'rgb(204, 119, 153)',
+    'rgb(251, 191, 36)',
   );
   await page.getByLabel('Chế độ lịch').selectOption('day');
   const date = page.getByLabel('Chọn ngày', { exact: true });
@@ -59,6 +64,10 @@ test('calendar first navigation, manual scheduling, edit, colors, restore and re
   await expect(page.locator('.time-block')).toHaveCount(1);
   await page.getByLabel('Chế độ lịch').selectOption('month');
   await expect(page.locator('.month-grid > section')).toHaveCount(42);
+  await expect(page.locator('.month-block')).toHaveCSS(
+    'border-left-color',
+    'rgb(251, 191, 36)',
+  );
   await page.getByRole('button', { name: '26/10', exact: true }).click();
   await page
     .getByRole('button', { name: 'Sửa lịch Lập trình lịch', exact: true })
@@ -95,6 +104,91 @@ test('calendar first navigation, manual scheduling, edit, colors, restore and re
       () => document.documentElement.scrollWidth <= innerWidth,
     ),
   ).toBe(true);
+});
+
+test('a Calendar priority change recolors every linked block and the Task card, even with legacy colors', async ({
+  page,
+}) => {
+  await page.goto('/');
+  await page.evaluate(() => {
+    const task = {
+      id: 'legacy',
+      title: 'Màu cũ',
+      notes: '',
+      completed: false,
+      group: 'do',
+      color: '#123456',
+    };
+    localStorage.setItem(
+      'lbd-focus-v2-tasks',
+      JSON.stringify({ version: 1, tasks: [task] }),
+    );
+    const blocks = [9, 11].map((hour) => ({
+      id: `legacy-${hour}`,
+      taskId: task.id,
+      title: task.title,
+      start: +new Date(2026, 9, 26, hour),
+      end: +new Date(2026, 9, 26, hour + 1),
+      color: '#fedcba',
+    }));
+    localStorage.setItem(
+      'lbd-focus-v2-planner',
+      JSON.stringify({
+        version: 1,
+        preferences: { weekStart: 1, blockMinutes: 60 },
+        blocks,
+      }),
+    );
+  });
+  await page.reload();
+  const blocks = page.locator('.time-block');
+  await expect(blocks).toHaveCount(2);
+  await expect(blocks.first()).toHaveCSS(
+    'background-color',
+    'rgb(74, 222, 128)',
+  );
+  const stored = () =>
+    page.evaluate(() => [
+      localStorage.getItem('lbd-focus-v2-tasks'),
+      localStorage.getItem('lbd-focus-v2-planner'),
+    ]);
+  const before = await stored();
+  await blocks.first().getByRole('button', { name: 'Sửa lịch Màu cũ' }).click();
+  const dialog = page.getByRole('dialog');
+  const delegate = dialog.getByRole('group', { name: 'Nhóm ưu tiên' });
+  await delegate.getByText('Ủy quyền', { exact: true }).click();
+  await dialog.getByLabel('Kết thúc', { exact: true }).fill('2026-10-26T10:15');
+  await page.evaluate(() => {
+    const original = Storage.prototype.setItem;
+    Storage.prototype.setItem = function (key, value) {
+      if (key === 'lbd-focus-v2-planner') {
+        Storage.prototype.setItem = original;
+        throw new DOMException('test quota', 'QuotaExceededError');
+      }
+      return original.call(this, key, value);
+    };
+  });
+  const save = dialog.getByRole('button', {
+    name: 'Lưu Time Block',
+    exact: true,
+  });
+  await save.click();
+  await expect(dialog.getByRole('alert')).toContainText('Không lưu được lịch');
+  expect(await stored()).toEqual(before);
+  await expect(delegate.getByRole('radio', { name: 'Ủy quyền' })).toBeChecked();
+  await save.click();
+  await expect(dialog).toHaveCount(0);
+  await expect(blocks.first()).toContainText('09:00 – 10:15');
+  for (const block of await blocks.all()) {
+    await expect(block).toHaveCSS('background-color', 'rgb(96, 165, 250)');
+    await expect(block.getByText('Ủy quyền', { exact: true })).toBeVisible();
+  }
+  await page.goto('/#Task');
+  const region = page.getByRole('region', { name: 'Ủy quyền', exact: true });
+  await expect(region.locator('.task-card')).toHaveCSS(
+    'border-left-color',
+    'rgb(96, 165, 250)',
+  );
 });
 
 test('the hour grid contains scrolling, keeps its labels fixed and restores the viewed hour', async ({

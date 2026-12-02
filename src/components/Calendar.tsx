@@ -1,9 +1,22 @@
 import useCalendarSelection from '../useCalendarSelection';
-import { useRef, useState, useEffect, useLayoutEffect } from 'react';
-import { groups, plannedTask, type Task } from '../tasks';
+import {
+  useRef,
+  useState,
+  useEffect,
+  useLayoutEffect,
+  type CSSProperties,
+} from 'react';
+import {
+  groups,
+  plannedTask,
+  type Group,
+  type Task,
+  type TaskGroupChange,
+} from '../tasks';
 import { localDate, validDate } from '../habits';
 import useCurrentTime from '../useCurrentTime';
 import { localNowPosition } from '../currentTime';
+import TaskScopeChoice from './TaskScopeChoice';
 import {
   addDays,
   blockColor,
@@ -23,7 +36,7 @@ type Props = {
   onRange?: (from: Date, to: Date) => void;
   recurrenceToken?: string;
   planner: Planner;
-  update: (p: Planner) => boolean;
+  update: (p: Planner, groupChange?: TaskGroupChange) => boolean;
   focusTask: (id: string, blockId?: string) => void;
   locked: boolean;
 };
@@ -63,7 +76,12 @@ export default function Calendar({
     dayStart(initialDate ? new Date(`${initialDate}T12:00:00`) : new Date()),
   );
   const [draft, setDraft] = useState<TimeBlock | null>(null);
+  const [draftGroup, setDraftGroup] = useState<Group | null>(null);
+  const [choosingScope, setChoosingScope] = useState(false);
   const [error, setError] = useState('');
+  const draftTask = tasks.find((t) => t.id === draft?.taskId);
+  const chosenGroup = draftGroup ?? draftTask?.group;
+  const draftSeconds = plannedTask(draftTask).total;
   const [resizing, setResizing] = useState(false);
   const resize = useRef<{
     id: string;
@@ -165,10 +183,50 @@ export default function Calendar({
       );
     onScheduleOpened?.();
   }, [scheduleRequest?.token]);
-  const persist = (blocks: TimeBlock[]) => {
-    const ok = update({ ...planner, blocks });
+  const persist = (blocks: TimeBlock[], groupChange?: TaskGroupChange) => {
+    const ok = update({ ...planner, blocks }, groupChange);
     if (!ok) setError('Không lưu được lịch. Dữ liệu nhập vẫn được giữ lại.');
     return ok;
+  };
+  const closeDraft = () => {
+    setDraft(null);
+    setDraftGroup(null);
+    setChoosingScope(false);
+    setError('');
+  };
+  const saveDraft = (scope?: TaskGroupChange['scope']) => {
+    if (!draft || locked) return;
+    if (
+      !Number.isFinite(draft.start) ||
+      !Number.isFinite(draft.end) ||
+      draft.end <= draft.start
+    ) {
+      setError('Giờ kết thúc phải sau giờ bắt đầu.');
+      return;
+    }
+    const group = draftGroup !== draftTask?.group ? draftGroup : null;
+    if (group && draftTask?.repeatSeriesId && !scope) {
+      setError('');
+      setChoosingScope(true);
+      return;
+    }
+    try {
+      const edited = { ...draft, title: draftTask?.title ?? draft.title };
+      const blocks = planner.blocks.some((b) => b.id === draft.id)
+        ? planner.blocks.map((b) => (b.id === draft.id ? edited : b))
+        : [...planner.blocks, edited];
+      if (
+        persist(
+          blocks,
+          group
+            ? { taskId: draft.taskId, group, scope: scope ?? 'single' }
+            : undefined,
+        )
+      )
+        closeDraft();
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : 'Không lưu được lịch.');
+    }
   };
   const drop = (e: React.DragEvent, day: Date) => {
     e.preventDefault();
@@ -579,10 +637,10 @@ export default function Calendar({
             aria-labelledby="block-title"
             className="block-editor"
             onKeyDown={(e) => {
-              if (e.key === 'Escape') setDraft(null);
+              if (e.key === 'Escape') closeDraft();
               if (e.key === 'Tab') {
                 const els = e.currentTarget.querySelectorAll<HTMLElement>(
-                  'button:not(:disabled), input, select',
+                  ':is(button, input, select):not(:disabled)',
                 );
                 const first = els[0],
                   last = els[els.length - 1];
@@ -597,41 +655,17 @@ export default function Calendar({
             }}
           >
             <h2 id="block-title">Time Block</h2>
-            {draft &&
-              (draft.end - draft.start) / 1000 <
-                plannedTask(tasks.find((t) => t.id === draft.taskId)).total && (
-                <p className="schedule-warning">
-                  Block ngắn hơn tổng Focus và nghỉ đã thiết lập. Gợi ý tăng giờ
-                  kết thúc để đủ{' '}
-                  {Math.ceil(
-                    plannedTask(tasks.find((t) => t.id === draft.taskId))
-                      .total / 60,
-                  )}{' '}
-                  phút.
-                </p>
-              )}
-            <p>{tasks.find((t) => t.id === draft.taskId)?.notes}</p>
+            {(draft.end - draft.start) / 1000 < draftSeconds && (
+              <p className="schedule-warning">
+                Block ngắn hơn tổng Focus và nghỉ đã thiết lập. Gợi ý tăng giờ
+                kết thúc để đủ {Math.ceil(draftSeconds / 60)} phút.
+              </p>
+            )}
+            {draftTask?.notes && <p>{draftTask.notes}</p>}
             <form
               onSubmit={(e) => {
                 e.preventDefault();
-                if (
-                  !Number.isFinite(draft.start) ||
-                  !Number.isFinite(draft.end) ||
-                  draft.end <= draft.start
-                ) {
-                  setError('Giờ kết thúc phải sau giờ bắt đầu.');
-                  return;
-                }
-                const title =
-                  tasks.find((t) => t.id === draft.taskId)?.title ||
-                  draft.title;
-                if (
-                  persist([
-                    ...planner.blocks.filter((b) => b.id !== draft.id),
-                    { ...draft, title },
-                  ])
-                )
-                  setDraft(null);
+                if (!choosingScope) saveDraft();
               }}
             >
               <label>
@@ -640,11 +674,14 @@ export default function Calendar({
                   autoFocus
                   value={draft.taskId}
                   required
-                  onChange={(e) =>
-                    setDraft({ ...draft, taskId: e.target.value })
-                  }
+                  onChange={(e) => {
+                    setDraft({ ...draft, taskId: e.target.value });
+                    setDraftGroup(null);
+                    setChoosingScope(false);
+                    setError('');
+                  }}
                 >
-                  {!tasks.some((t) => t.id === draft.taskId) && (
+                  {!draftTask && (
                     <option value={draft.taskId}>
                       {draft.title || 'Chọn Task'} (đã xóa)
                     </option>
@@ -687,33 +724,55 @@ export default function Calendar({
                   }
                 />
               </label>
-              <label>
-                Màu Time Block
-                <input
-                  type="color"
-                  value={blockColor(draft, tasks)}
-                  onChange={(e) =>
-                    setDraft({ ...draft, color: e.target.value })
-                  }
-                />
-              </label>
-              <button
-                type="button"
-                className="button"
-                onClick={() => setDraft({ ...draft, color: '' })}
-              >
-                Theo màu Task
-              </button>
-              {error && <p role="alert">{error}</p>}
+              {draftTask && (
+                <fieldset className="block-priority" disabled={locked}>
+                  <legend>Nhóm ưu tiên</legend>
+                  <div className="block-priority-options">
+                    {groups.map((g) => (
+                      <label
+                        key={g.id}
+                        style={{ '--priority-color': g.color } as CSSProperties}
+                      >
+                        <input
+                          type="radio"
+                          name="time-block-priority"
+                          value={g.id}
+                          checked={chosenGroup === g.id}
+                          onChange={() => {
+                            setDraftGroup(
+                              g.id === draftTask.group ? null : g.id,
+                            );
+                            setChoosingScope(false);
+                            setError('');
+                          }}
+                        />
+                        <span
+                          className="block-priority-swatch"
+                          aria-hidden="true"
+                        />
+                        <span>{g.name}</span>
+                        {chosenGroup === g.id && (
+                          <span
+                            className="block-priority-check"
+                            aria-hidden="true"
+                          >
+                            ✓
+                          </span>
+                        )}
+                      </label>
+                    ))}
+                  </div>
+                </fieldset>
+              )}
+              {error && !choosingScope && <p role="alert">{error}</p>}
               <div className="editor-actions">
-                <button className="button primary" disabled={locked}>
+                <button
+                  className="button primary"
+                  disabled={locked || choosingScope}
+                >
                   Lưu Time Block
                 </button>
-                <button
-                  type="button"
-                  className="button"
-                  onClick={() => setDraft(null)}
-                >
+                <button type="button" className="button" onClick={closeDraft}>
                   Đóng
                 </button>
                 {planner.blocks.some((b) => b.id === draft.id) && (
@@ -726,7 +785,7 @@ export default function Calendar({
                         window.confirm('Xóa Time Block này?') &&
                         persist(planner.blocks.filter((b) => b.id !== draft.id))
                       )
-                        setDraft(null);
+                        closeDraft();
                     }}
                   >
                     Xóa Time Block
@@ -735,15 +794,30 @@ export default function Calendar({
                 <button
                   type="button"
                   className="button"
-                  disabled={!tasks.some((t) => t.id === draft.taskId)}
+                  disabled={!draftTask}
                   onClick={() => {
                     focusTask(draft.taskId, draft.id);
-                    setDraft(null);
+                    closeDraft();
                   }}
                 >
                   Mở Focus cho Task
                 </button>
               </div>
+              {choosingScope && (
+                <TaskScopeChoice
+                  name="Phạm vi chuyển nhóm Task lặp"
+                  description="Chọn phạm vi đổi nhóm ưu tiên. Khung giờ chỉnh trong biểu mẫu áp dụng cho lần đang mở."
+                  onSingle={() => saveDraft('single')}
+                  onAll={() => saveDraft('all')}
+                  onCancel={() => {
+                    setChoosingScope(false);
+                    setError('');
+                  }}
+                  error={error}
+                  busy={locked}
+                  autoFocus
+                />
+              )}
             </form>
           </section>
         </div>

@@ -116,8 +116,8 @@ Nếu repository đã có thay đổi từ người khác, kiểm tra/fetch và 
 Task hỗ trợ tạo, sửa, xóa có xác nhận, hoàn thành và khôi phục sau tải lại.
 Ma trận Eisenhower gồm Làm ngay (xanh lá), Lên lịch (vàng), Ủy quyền
 (xanh dương), Loại bỏ (hồng). Kéo thả giữa các nhóm hoặc dùng danh sách
-Chuyển nhóm trên từng thẻ (phù hợp bàn phím và thiết bị cảm ứng). Màu riêng
-chỉ đổi viền thẻ, không đổi nhóm; Dùng màu nhóm khôi phục màu mặc định.
+Chuyển nhóm trên từng thẻ (phù hợp bàn phím và thiết bị cảm ứng). Màu thẻ
+và Time Block lấy từ nhóm Eisenhower của Task.
 
 V2 chỉ đọc key `lbd-focus-v1` khi chưa có `lbd-focus-v2-timer`, sau đó ghi
 thiết lập/timer/lịch sử vào `lbd-focus-v2-timer`. Key cũ không bị ghi đè hoặc
@@ -142,11 +142,11 @@ ngày cụ thể. Trên điện thoại cuộn ngang lịch tuần hoặc chọn
 
 Nhấn ＋ Time Block hoặc nhấn một ô giờ để chọn Task và lên lịch. Kéo block
 để đổi ngày/giờ. Kéo cạnh dưới để thay đổi thời lượng theo bước 15 phút.
-Bấm block để chỉnh bằng ngày/giờ thủ công, chọn Task khác, màu riêng, xóa
-có xác nhận hoặc mở Focus cho Task. Form cũng cho phép thêm nhiều block
+Bấm nút sửa trên block để chỉnh ngày giờ, chọn Task, đổi nhóm ưu tiên,
+xóa có xác nhận hoặc mở Focus cho Task. Form cũng cho phép thêm nhiều block
 cho cùng Task. Block chồng lấn hiển thị theo cột, block qua nửa đêm được
-hiển thị ở các ngày liên quan. Màu block ưu tiên màu riêng, rồi màu Task,
-rồi màu nhóm Eisenhower. Không đổi nhóm ưu tiên khi đổi màu hoặc giờ.
+hiển thị ở các ngày liên quan. Đổi nhóm ưu tiên cập nhật màu và nhãn trên
+các block liên kết. Với Task lặp, chọn áp dụng cho một lần hoặc cả chuỗi.
 
 `lbd-focus-v2-planner` lưu block và tùy chọn tuần/thời lượng mặc định;
 không ghi vào key V1. Dữ liệu lỗi được giữ nguyên và khóa sửa lịch.
@@ -180,7 +180,7 @@ Task mở rộng bằng các trường tùy chọn nên dữ liệu V2 đã có 
 Study (phút Focus, số phiên, phút nghỉ), ngày giờ mong muốn và trạng thái.
 Ngày giờ trong Task chỉ gợi ý lúc mở form Calendar; thao tác lưu Time Block
 mới đặt lịch thật. Study tạo nghỉ giữa hai phiên Focus, không tự thêm nghỉ cuối.
-Màu nhóm dùng #4ADE80, #FBBF24, #60A5FA, #F472B6; màu riêng không đổi tag.
+Màu nhóm dùng #4ADE80, #FBBF24, #60A5FA và #F472B6 cho cả thẻ Task và block.
 
 Nhấn Time Block mở Focus Workspace với Task ID, Block ID, cấu hình đúng và
 không tự chạy. Nút ✎ trên lịch ngày/tuần dùng để sửa block. Calendar cảnh báo

@@ -55,6 +55,7 @@ import Calendar from './components/Calendar';
 import Insights from './components/Insights';
 import PlannerSettings from './components/PlannerSettings';
 import {
+  changeTaskGroup,
   readTasks,
   readTaskStore,
   writeTaskStore,
@@ -64,6 +65,7 @@ import {
   taskSessions,
   plannedTask,
   type Task,
+  type TaskGroupChange,
 } from './tasks';
 import FocusDetails from './components/FocusDetails';
 import HabitTracker from './components/HabitTracker';
@@ -403,8 +405,20 @@ export default function App() {
     }
     if (result.blocksChanged) updatePlanner(result.planner);
   };
-  const updateCalendar = (next: Planner) =>
-    updatePlanner(applyCalendarEdit(planner, displayBlocks, next));
+  const updateCalendar = (next: Planner, groupChange?: TaskGroupChange) => {
+    const edited = applyCalendarEdit(planner, displayBlocks, next);
+    if (!groupChange) return updatePlanner(edited);
+    const stored = readTaskStore();
+    if (stored.error || plannerState.error) return false;
+    const updated = changeTaskGroup(
+      stored.tasks,
+      groupChange,
+      taskProtectedIds(),
+    );
+    if (!persistTaskCalendar(updated, edited)) return false;
+    setPlannerError('');
+    return true;
+  };
   const active = run ? current(run) : null;
   const seconds = run
     ? remaining(run, now) / 1000

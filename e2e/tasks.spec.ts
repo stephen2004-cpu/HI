@@ -3,7 +3,6 @@ test('task CRUD, colors, priority, completion and reload', async ({ page }) => {
   await page.goto('/#Task');
   await page.getByLabel('Tên công việc').fill('Task thử');
   await page.getByLabel('Ghi chú', { exact: true }).fill('Ghi chú thử');
-  await page.getByLabel('Màu riêng').fill('#aa3377');
   await page.getByRole('button', { name: 'Thêm Task', exact: true }).click();
   const card = page.locator('.task-card');
   await expect(card).toHaveCount(1);
@@ -20,14 +19,14 @@ test('task CRUD, colors, priority, completion and reload', async ({ page }) => {
   ).toHaveCount(1);
   await expect(card.getByRole('checkbox')).toBeChecked();
   await expect(card.getByRole('combobox')).toHaveValue('schedule');
-  await expect(card).toHaveCSS('border-left-color', 'rgb(170, 51, 119)');
+  await expect(card).toHaveCSS('border-left-color', 'rgb(251, 191, 36)');
   const transfer = await page.evaluateHandle(() => new DataTransfer());
   await card.dispatchEvent('dragstart', { dataTransfer: transfer });
   await page
     .getByRole('region', { name: 'Ủy quyền', exact: true })
     .dispatchEvent('drop', { dataTransfer: transfer });
   await expect(card.getByRole('combobox')).toHaveValue('delegate');
-  await expect(card).toHaveCSS('border-left-color', 'rgb(170, 51, 119)');
+  await expect(card).toHaveCSS('border-left-color', 'rgb(96, 165, 250)');
   await card.getByRole('button', { name: 'Xóa', exact: true }).click();
   await card.getByRole('button', { name: 'Xác nhận xóa', exact: true }).click();
   await page.reload();

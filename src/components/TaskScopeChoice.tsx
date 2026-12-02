@@ -6,6 +6,7 @@ export default function TaskScopeChoice({
   onCancel,
   busy = false,
   error = '',
+  autoFocus = false,
 }: {
   name: string;
   description: string;
@@ -14,6 +15,7 @@ export default function TaskScopeChoice({
   onCancel: () => void;
   busy?: boolean;
   error?: string;
+  autoFocus?: boolean;
 }) {
   return (
     <div
@@ -29,6 +31,7 @@ export default function TaskScopeChoice({
           type="button"
           className="button"
           disabled={busy}
+          autoFocus={autoFocus}
           onClick={onSingle}
         >
           Chỉ lần này

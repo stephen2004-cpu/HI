@@ -14,6 +14,7 @@ export type TimeBlock = {
   title: string;
   start: number;
   end: number;
+  /** Legacy value retained for existing workspace data. Display colors come from the linked Task. */
   color: string;
 };
 export type Preferences = { weekStart: 0 | 1; blockMinutes: number };
@@ -94,12 +95,7 @@ export function dateInput(ms: number): string {
 }
 export function blockColor(block: TimeBlock, tasks: Task[]): string {
   const t = tasks.find((t) => t.id === block.taskId);
-  return (
-    block.color ||
-    t?.color ||
-    groups.find((g) => g.id === t?.group)?.color ||
-    '#d5ac64'
-  );
+  return groups.find((g) => g.id === (t?.group ?? 'schedule'))!.color;
 }
 export function plannedSeconds(blocks: TimeBlock[], taskId: string): number {
   return blocks

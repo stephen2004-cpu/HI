@@ -68,24 +68,33 @@ test('desktop/mobile share series edits; capability gate refuses mutation; serie
       q = await phone.newPage();
     await login(p, email, password);
     await login(q, email, password);
-    await card(p, '2026-11-14')
-      .getByRole('button', { name: 'Sửa', exact: true })
-      .click();
-    await p.getByLabel('Màu riêng', { exact: true }).fill('#123456');
-    await p.getByRole('button', { name: 'Lưu Task', exact: true }).click();
+    const navigation = p.getByRole('navigation');
+    await navigation.getByRole('button', { name: 'Lịch', exact: true }).click();
+    await p.getByLabel('Chế độ lịch').selectOption('day');
     await p
-      .getByRole('group', { name: 'Phạm vi lưu Task lặp' })
+      .getByRole('button', { name: 'Sửa lịch Ăn sáng', exact: true })
+      .click();
+    const dialog = p.getByRole('dialog');
+    await dialog
+      .getByRole('group', { name: 'Nhóm ưu tiên' })
+      .getByText('Ủy quyền', { exact: true })
+      .click();
+    await dialog
+      .getByRole('button', { name: 'Lưu Time Block', exact: true })
+      .click();
+    await dialog
+      .getByRole('group', { name: 'Phạm vi chuyển nhóm Task lặp' })
       .getByRole('button', { name: 'Toàn bộ chuỗi lặp', exact: true })
       .click();
     await expect
       .poll(
         async () =>
-          (await local(q, user))
-            .filter((t: any) => t.repeatSeriesId)
-            .every((t: any) => t.color === '#123456'),
+          (await local(q, user)).filter(
+            (t: any) => t.repeatSeriesId && t.group === 'delegate',
+          ).length,
         { timeout: 15000 },
       )
-      .toBe(true);
+      .toBe(5);
     const completed = (await local(q, user)).find(
       (t: any) => t.repeatDate === '2026-11-15',
     );
@@ -94,6 +103,7 @@ test('desktop/mobile share series edits; capability gate refuses mutation; serie
       notes: 'Ghi chú riêng',
       checklist: [{ id: 'step', text: 'Chuẩn bị', done: true }],
     });
+    await navigation.getByRole('button', { name: 'Task', exact: true }).click();
     await card(p, '2026-11-14')
       .getByRole('button', { name: 'Xóa', exact: true })
       .click();
