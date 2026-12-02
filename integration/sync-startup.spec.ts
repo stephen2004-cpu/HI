@@ -58,12 +58,15 @@ for (const mobile of [false, true]) {
       page,
     }) => {
       const { a, email, password, user } = await fixture();
+      await page.clock.install();
       await login(page, email, password);
       await expect(page.locator('.sync-status')).toHaveClass(/synced/, {
         timeout: 15000,
       });
-      await page.clock.install();
-      await page.clock.pauseAt(new Date());
+      // Stop automatic polling without racing the running clock.
+      const pausedAt = await page.evaluate(() => Date.now());
+      await page.clock.setFixedTime(pausedAt);
+      await page.clock.pauseAt(pausedAt);
       let unavailable = false;
       let reads = 0;
       let writes = 0;
