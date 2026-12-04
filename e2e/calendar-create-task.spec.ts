@@ -70,6 +70,21 @@ test('drag Friday 09:00–10:30 opens existing Setup, saves one linked Task/bloc
 test('reverse drag, Cancel, Escape and click never persist a draft; end and duration stay editable', async ({
   page,
 }) => {
+  await page.emulateMedia({ reducedMotion: 'no-preference' });
+  await page.evaluate(() => {
+    document.addEventListener('transitionrun', (event) => {
+      if (
+        event.propertyName === 'opacity' &&
+        !event.pseudoElement &&
+        event.target instanceof HTMLDialogElement &&
+        event.target.matches('.calendar-task-dialog')
+      ) {
+        document.body.dataset.testSetupMotion = event.target.open
+          ? 'enter'
+          : 'exit';
+      }
+    });
+  });
   const before = await page.evaluate(() =>
     JSON.stringify([
       localStorage.getItem('lbd-focus-v2-tasks'),
@@ -78,6 +93,10 @@ test('reverse drag, Cancel, Escape and click never persist a draft; end and dura
     ]),
   );
   let dialog = await select(page, 630, 540);
+  await expect(page.locator('body')).toHaveAttribute(
+    'data-test-setup-motion',
+    'enter',
+  );
   await expect(
     dialog.getByLabel('Ngày giờ dự kiến', { exact: true }),
   ).toHaveValue('2026-11-06T09:00');
@@ -88,6 +107,11 @@ test('reverse drag, Cancel, Escape and click never persist a draft; end and dura
     dialog.getByLabel('Phút mỗi phiên Focus', { exact: true }),
   ).toHaveValue('120');
   await dialog.getByRole('button', { name: 'Hủy', exact: true }).click();
+  await expect(dialog).toHaveCount(0);
+  await expect(page.locator('body')).toHaveAttribute(
+    'data-test-setup-motion',
+    'exit',
+  );
   expect(
     await page.evaluate(() =>
       JSON.stringify([
@@ -98,6 +122,9 @@ test('reverse drag, Cancel, Escape and click never persist a draft; end and dura
     ),
   ).toBe(before);
   dialog = await select(page);
+  await expect(
+    dialog.getByLabel('Ngày giờ kết thúc', { exact: true }),
+  ).toHaveValue('2026-11-06T10:30');
   await page.keyboard.press('Escape');
   await expect(dialog).toHaveCount(0);
   expect(

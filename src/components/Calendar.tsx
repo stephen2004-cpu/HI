@@ -22,6 +22,7 @@ import useCalendarWeekScroll, {
   WEEK_SCROLL_DAYS,
 } from '../useCalendarWeekScroll';
 import TaskScopeChoice from './TaskScopeChoice';
+import ModalMotion from './ModalMotion';
 import {
   addDays,
   blockColor,
@@ -668,8 +669,8 @@ export default function Calendar({
           </p>
         )}
       </div>
-      {draft && (
-        <div className="modal-backdrop">
+      <ModalMotion backdrop>
+        {draft && (
           <section
             role="dialog"
             aria-modal="true"
@@ -859,8 +860,8 @@ export default function Calendar({
               )}
             </form>
           </section>
-        </div>
-      )}
+        )}
+      </ModalMotion>
     </section>
   );
 }

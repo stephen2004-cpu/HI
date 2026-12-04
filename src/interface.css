@@ -32,6 +32,7 @@ button:disabled {
 }
 :where(.button, .app-nav button, .mode-tabs button, .presets button) {
   --ui-button-shadow: var(--ui-shadow);
+  position: relative;
   border: 2px solid var(--ui-edge);
   border-radius: 13px;
   background: var(--ui-face);
@@ -40,11 +41,17 @@ button:disabled {
     0 4px 0 var(--ui-button-shadow),
     inset 0 1px 0 #ffffff06;
   transition:
-    transform var(--ui-fast) var(--ui-ease),
+    transform 180ms cubic-bezier(0.22, 1.35, 0.36, 1),
     box-shadow var(--ui-fast) var(--ui-ease),
     background var(--ui-normal),
     border-color var(--ui-normal),
     color var(--ui-normal);
+}
+/* The button keeps a hit area at the edges of its resting face during a press. */
+:where(.button, .app-nav button, .mode-tabs button, .presets button)::after {
+  content: '';
+  position: absolute;
+  inset: -4px;
 }
 /* Explicit selectors win over legacy screen-specific declarations. */
 .button,
@@ -93,15 +100,18 @@ button:disabled {
   .app-nav button:hover:not(:disabled),
   .mode-tabs button:hover:not(:disabled),
   .presets button:hover:not(:disabled) {
-    transform: translateY(-2px);
     border-color: #6c5b3f;
     box-shadow:
-      0 6px 0 var(--ui-button-shadow, var(--ui-shadow)),
+      0 4px 0 var(--ui-button-shadow, var(--ui-shadow)),
       inset 0 1px 0 #ffffff0a;
   }
   .button.primary:hover:not(:disabled) {
     border-color: #f2d79d;
     background: linear-gradient(180deg, #f0cf93, #ddb773);
+  }
+  .button:hover:not(:disabled, .primary, .danger),
+  .app-nav button:hover:not(:disabled, [aria-current='page']) {
+    background-color: #27251f;
   }
 }
 .button:active:not(:disabled),
@@ -109,7 +119,7 @@ button:disabled {
 .app-nav button:active:not(:disabled),
 .mode-tabs button:active:not(:disabled),
 .presets button:active:not(:disabled) {
-  transform: translateY(3px);
+  transform: translateY(2px) scale(0.98);
   box-shadow: 0 1px 0 var(--ui-button-shadow, var(--ui-shadow));
   transition-duration: 50ms;
 }
@@ -318,6 +328,10 @@ input[type='checkbox']:disabled {
   background: #1b1c18;
   border-color: var(--ui-edge);
   box-shadow: 0 3px 0 #060706;
+  transition:
+    background-color var(--ui-normal),
+    border-color var(--ui-normal),
+    box-shadow var(--ui-normal);
 }
 .task-card > label:first-child {
   font-weight: 600;
@@ -331,8 +345,58 @@ input[type='checkbox']:disabled {
 .task-card.task-done {
   background: #181b16;
 }
-.task-done > label:first-child span {
+.task-done .task-title {
   opacity: 0.75;
+}
+.task-checkbox {
+  display: inline-grid;
+  flex: none;
+  border-radius: 5px;
+}
+.task-checkbox > * {
+  grid-area: 1 / 1;
+}
+.task-checkbox input[type='checkbox'] {
+  appearance: none;
+  margin: 0;
+  border: 1px solid #918472;
+  border-radius: inherit;
+  background: #161614;
+  cursor: pointer;
+  transition:
+    background-color var(--ui-normal),
+    border-color var(--ui-normal);
+}
+.task-checkbox input:disabled {
+  cursor: not-allowed;
+  opacity: 0.55;
+}
+.task-checkbox svg {
+  align-self: center;
+  justify-self: center;
+  color: #211809;
+  opacity: 0;
+  scale: 0.7;
+  pointer-events: none;
+  transition:
+    opacity var(--ui-fast),
+    scale var(--ui-normal) cubic-bezier(0.22, 1.35, 0.36, 1);
+}
+.task-done .task-checkbox input {
+  border-color: #e6c582;
+  background: var(--gold);
+}
+.task-done .task-checkbox svg {
+  opacity: 1;
+  scale: 1;
+}
+@media (forced-colors: active) {
+  .task-checkbox input[type='checkbox'] {
+    appearance: auto;
+  }
+  .task-checkbox svg {
+    display: none;
+  }
 }
 .task-actions {
   flex-wrap: wrap;
@@ -553,6 +617,45 @@ progress::-moz-progress-bar {
   padding: 16px 0;
   border-color: var(--ui-edge);
 }
+.habit-connect-row,
+.habit-table tbody tr > :is(th, td) {
+  transition:
+    background-color var(--ui-normal),
+    box-shadow var(--ui-normal);
+}
+@media (hover: hover) and (pointer: fine) {
+  .task-card:hover:not([data-ui-drag-source]),
+  .habit-connect-row:hover,
+  .habit-table tbody tr:hover > :is(th, td) {
+    background-color: #25241c;
+  }
+  .task-card:hover:not([data-ui-drag-source]) {
+    border-color: #635439;
+  }
+}
+:is(.task-card, .habit-connect-row):has(:focus-visible),
+.habit-table tbody tr:has(:focus-visible) > :is(th, td) {
+  background-color: #25241c;
+}
+.task-card[data-editing] {
+  border-color: #ac8950;
+  box-shadow:
+    0 3px 0 #060706,
+    0 0 0 1px #d5ac6433;
+}
+.habit-connect-row[data-editing],
+.habit-table tbody tr[data-editing] > :is(th, td) {
+  background-color: #2c281d;
+  box-shadow: inset 0 -1px 0 #ac8950;
+}
+.task-card:has(:is(button, input, select, summary):active:not(:disabled)):not(
+    [data-ui-drag-source]
+  ),
+.habit-connect-row:has(button:active:not(:disabled)),
+.habit-table tbody tr:has(button:active:not(:disabled)) > :is(th, td) {
+  background-color: #211e16;
+  box-shadow: inset 0 1px 5px #0006;
+}
 .habit-connections h2 {
   letter-spacing: -0.025em;
 }
@@ -651,6 +754,73 @@ progress::-moz-progress-bar {
   box-shadow:
     0 8px 0 #060705,
     0 25px 70px #0008;
+}
+.modal-motion:not(.modal-backdrop) {
+  display: contents;
+}
+.modal-motion.modal-backdrop {
+  transition: opacity 180ms var(--ui-ease);
+}
+.modal-motion.modal-backdrop > :is(.modal, .block-editor) {
+  transition: scale 180ms var(--ui-ease);
+}
+.modal-motion.modal-backdrop[inert] {
+  opacity: 0;
+  pointer-events: none;
+}
+.modal-motion.modal-backdrop[inert] > :is(.modal, .block-editor) {
+  scale: 0.98;
+}
+:is(.calendar-task-dialog, .user-guide) {
+  opacity: 0;
+  scale: 0.98;
+  transition:
+    opacity 180ms var(--ui-ease),
+    scale 180ms var(--ui-ease),
+    display 180ms allow-discrete,
+    overlay 180ms allow-discrete;
+}
+.user-guide {
+  transform-origin: right center;
+}
+:is(.calendar-task-dialog, .user-guide)[open] {
+  opacity: 1;
+  scale: 1;
+}
+:is(.calendar-task-dialog, .user-guide)::backdrop {
+  opacity: 0;
+  transition:
+    opacity 180ms var(--ui-ease),
+    display 180ms allow-discrete;
+}
+:is(.calendar-task-dialog, .user-guide)[open]::backdrop {
+  opacity: 1;
+}
+:is(.calendar-task-dialog, .user-guide):not([open]),
+:is(.calendar-task-dialog, .user-guide):not([open])::backdrop {
+  pointer-events: none;
+}
+@starting-style {
+  .modal-motion.modal-backdrop,
+  :is(.calendar-task-dialog, .user-guide)[open],
+  :is(.calendar-task-dialog, .user-guide)[open]::backdrop {
+    opacity: 0;
+  }
+  .modal-motion.modal-backdrop > :is(.modal, .block-editor),
+  :is(.calendar-task-dialog, .user-guide)[open] {
+    scale: 0.98;
+  }
+}
+.task-form,
+.habit-form {
+  transition:
+    border-color var(--ui-normal),
+    box-shadow var(--ui-normal);
+}
+.task-form:focus-within,
+.habit-form:focus-within {
+  border-color: #6c5736;
+  box-shadow: 0 0 0 1px #d5ac6422;
 }
 .alarm-banner {
   border-width: 2px;
@@ -1007,9 +1177,6 @@ footer {
   box-shadow: -20px 0 70px #0008;
   overflow: hidden;
 }
-.user-guide[open] {
-  animation: guide-enter 180ms ease-out;
-}
 .user-guide::backdrop {
   background: #0009;
 }
@@ -1116,16 +1283,6 @@ footer {
 .guide-footnote {
   margin-top: 22px;
   font-size: 12px;
-}
-@keyframes guide-enter {
-  from {
-    transform: translateX(40px);
-    opacity: 0;
-  }
-  to {
-    transform: translateX(0);
-    opacity: 1;
-  }
 }
 @media (max-width: 760px) {
   .header-right .local-badge {
@@ -1723,7 +1880,6 @@ body:has(.app-shell--calendar) {
 }
 .calendar-rail .app-nav button:hover {
   background: #22231c;
-  transform: none;
 }
 .calendar-rail .app-nav button[aria-current='page'] {
   border-inline-start-color: var(--gold);

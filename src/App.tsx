@@ -5,6 +5,8 @@ import {
   unfinishedFocusTasks,
 } from './focusWorkspace';
 import CalendarTaskDialog from './components/CalendarTaskDialog';
+import ModalMotion from './components/ModalMotion';
+import { usePageMotion } from './InterfaceFeedback';
 import {
   scheduleTaskRepeats,
   persistTaskCalendar,
@@ -94,6 +96,8 @@ export default function App() {
       ? decodeURI(location.hash.slice(1))
       : 'Lịch',
   );
+  const main = useRef<HTMLElement>(null);
+  usePageMotion(main, screen);
   const [habitState, setHabitState] = useState(loadHabits);
   useEffect(() => {
     const refresh = () => {
@@ -809,7 +813,7 @@ export default function App() {
           :{ss} · Quay lại →
         </button>
       )}
-      <main>
+      <main ref={main}>
         {reviewState.error && (
           <p role="alert">
             Không đọc được dữ liệu kết quả phiên. Dữ liệu gốc vẫn được giữ, tạm
@@ -840,17 +844,21 @@ export default function App() {
             locked={plannerState.error || taskState.error}
           />
         )}
-        {screen === 'Lịch' && calendarSelection && (
-          <CalendarTaskDialog
-            range={calendarSelection}
-            planner={planner}
-            blocks={displayBlocks}
-            habits={habitState.habits}
-            onRange={ensureHabitRange}
-            locked={plannerState.error || taskState.error}
-            close={() => setCalendarSelection(null)}
-            saved={(message) => setNotice(message)}
-          />
+        {screen === 'Lịch' && (
+          <ModalMotion>
+            {calendarSelection && (
+              <CalendarTaskDialog
+                range={calendarSelection}
+                planner={planner}
+                blocks={displayBlocks}
+                habits={habitState.habits}
+                onRange={ensureHabitRange}
+                locked={plannerState.error || taskState.error}
+                close={() => setCalendarSelection(null)}
+                saved={(message) => setNotice(message)}
+              />
+            )}
+          </ModalMotion>
         )}
         {screen === 'Task' && (
           <TaskBoard
@@ -1458,8 +1466,8 @@ export default function App() {
           trình duyệt; dữ liệu hiện tại chỉ giữ trong lần mở này.
         </div>
       )}
-      {confirm && (
-        <div className="modal-backdrop" onClick={() => setConfirm(null)}>
+      <ModalMotion backdrop onBackdropClick={() => setConfirm(null)}>
+        {confirm && (
           <div
             role="alertdialog"
             aria-modal="true"
@@ -1514,8 +1522,8 @@ export default function App() {
               </button>
             </div>
           </div>
-        </div>
-      )}
+        )}
+      </ModalMotion>
     </div>
   );
 }

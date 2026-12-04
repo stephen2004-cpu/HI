@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
+import ModalMotion from './ModalMotion';
 import { habitDeletionIssue } from '../habitDeletion';
 import { supabase } from '../supabase';
 import { workspaceUser } from '../workspaceStorage';
@@ -514,8 +515,8 @@ export default function HabitTracker({
           </details>
         )}
       </form>
-      {deleting && (
-        <div className="modal-backdrop">
+      <ModalMotion backdrop>
+        {deleting ? (
           <section
             role="dialog"
             aria-modal="true"
@@ -597,8 +598,8 @@ export default function HabitTracker({
               Xác nhận xóa vĩnh viễn
             </button>
           </section>
-        </div>
-      )}
+        ) : null}
+      </ModalMotion>
       {habits.some((h) => h.deletedAt !== undefined) && (
         <section
           className="habit-deletion-status"
@@ -716,7 +717,7 @@ export default function HabitTracker({
               .map((h) => {
                 const p = habitProgress(h, date);
                 return (
-                  <tr key={h.id}>
+                  <tr key={h.id} data-editing={editing === h.id || undefined}>
                     <th>
                       <strong>{h.name}</strong>
                       <small>
@@ -846,7 +847,11 @@ export default function HabitTracker({
         {habits
           .filter((h) => h.deletedAt === undefined && !h.archived)
           .map((h) => (
-            <div className="habit-connect-row" key={h.id}>
+            <div
+              className="habit-connect-row"
+              key={h.id}
+              data-editing={editing === h.id || undefined}
+            >
               <strong>
                 {h.name}
                 <small className="habit-rule-status">

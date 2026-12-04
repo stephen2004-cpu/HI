@@ -1,4 +1,35 @@
-import { useEffect } from 'react';
+import { useEffect, useLayoutEffect, useRef, type RefObject } from 'react';
+
+export function usePageMotion(
+  main: RefObject<HTMLElement | null>,
+  screen: string,
+) {
+  const previous = useRef(screen);
+  useLayoutEffect(() => {
+    if (previous.current === screen) return;
+    previous.current = screen;
+    const preference = window.matchMedia('(prefers-reduced-motion: reduce)');
+    if (preference.matches || !Element.prototype.animate) return;
+
+    const sections = main.current?.querySelectorAll(
+      ':scope > :is(.task-board, .habit-tracker, .focus-unfinished, .focus-workspace, .insights, .planner-settings), :scope > .calendar-screen > .calendar-main',
+    );
+    // Keep Calendar geometry and the dialog layer outside the page movement.
+    const animations = Array.from(sections ?? [], (section) =>
+      section.animate([{ opacity: 0.86 }, { opacity: 1 }], {
+        id: 'lbd-page-enter',
+        duration: 180,
+        easing: 'ease-out',
+      }),
+    );
+    const cancel = () => animations.forEach((animation) => animation.cancel());
+    preference.addEventListener('change', cancel);
+    return () => {
+      cancel();
+      preference.removeEventListener('change', cancel);
+    };
+  }, [main, screen]);
+}
 
 /** Presentation only: no application state, storage, timers, sound or API access. */
 export default function InterfaceFeedback() {
@@ -6,6 +37,7 @@ export default function InterfaceFeedback() {
     const preference = window.matchMedia('(prefers-reduced-motion: reduce)');
     const animations = new Set<Animation>();
     const frames = new Set<number>();
+    const taskFeedback = new WeakMap<HTMLInputElement, Animation>();
     let dragged: HTMLElement | null = null;
     let destination: HTMLElement | null = null;
     const nextFrame = (work: () => void) => {
@@ -31,24 +63,20 @@ export default function InterfaceFeedback() {
         () => animations.delete(animation),
         () => animations.delete(animation),
       );
+      return animation;
     };
     const preferenceChanged = () => {
       if (preference.matches)
         for (const animation of animations) animation.cancel();
     };
-    const pageChanged = () =>
-      nextFrame(() => {
-        for (const animation of animations) animation.cancel();
-        const screen = document.querySelector(
-          'main > :is(.calendar-screen,.task-board,.habit-tracker,.focus-workspace,.insights,.planner-settings)',
-        );
-        // Opacity only: a transformed ancestor would alter Calendar's pointer geometry.
-        animate(screen, [{ opacity: 0.45 }, { opacity: 1 }], 170);
-      });
     const changed = (event: Event) => {
       const input = event.target;
       if (!(input instanceof HTMLInputElement) || input.type !== 'checkbox')
         return;
+      taskFeedback.get(input)?.cancel();
+      taskFeedback.delete(input);
+      // Only a user action can start completion feedback, never a restored record.
+      if (!input.checked) return;
       nextFrame(() => {
         // Controlled inputs have settled by this frame. A rejected save does not celebrate.
         if (!input.isConnected || !input.checked) return;
@@ -62,17 +90,29 @@ export default function InterfaceFeedback() {
             ],
             200,
           );
-        const task = input.closest('.task-card.task-done');
-        if (task)
-          animate(
-            task,
-            [
-              { boxShadow: '0 0 0 0 #d5ac6400' },
-              { boxShadow: '0 0 0 3px #d5ac6470', offset: 0.4 },
-              { boxShadow: '0 0 0 0 #d5ac6400' },
-            ],
-            220,
-          );
+        if (!input.closest('.task-card.task-done') || taskFeedback.has(input))
+          return;
+        const checkbox = input.closest('.task-checkbox');
+        const animation = animate(
+          checkbox,
+          [
+            { boxShadow: '0 0 0 0 #d5ac6490' },
+            {
+              boxShadow: '0 0 0 3px #d5ac6470, 0 0 10px #d5ac644d',
+              offset: 0.35,
+            },
+            { boxShadow: '0 0 0 6px #d5ac6400, 0 0 14px #d5ac6400' },
+          ],
+          230,
+        );
+        if (animation) {
+          taskFeedback.set(input, animation);
+          const clear = () => {
+            if (taskFeedback.get(input) === animation)
+              taskFeedback.delete(input);
+          };
+          void animation.finished.then(clear, clear);
+        }
       });
     };
     const habitClicked = (event: MouseEvent) => {
@@ -153,7 +193,6 @@ export default function InterfaceFeedback() {
     const keyDown = (event: KeyboardEvent) => {
       if (event.key === 'Escape') endDrag();
     };
-    window.addEventListener('hashchange', pageChanged);
     preference.addEventListener('change', preferenceChanged);
     document.addEventListener('change', changed, true);
     document.addEventListener('click', habitClicked, true);
@@ -168,7 +207,6 @@ export default function InterfaceFeedback() {
       for (const id of frames) cancelAnimationFrame(id);
       for (const animation of animations) animation.cancel();
       endDrag();
-      window.removeEventListener('hashchange', pageChanged);
       preference.removeEventListener('change', preferenceChanged);
       document.removeEventListener('change', changed, true);
       document.removeEventListener('click', habitClicked, true);

@@ -1,4 +1,4 @@
-import { useRef, useState } from 'react';
+import { useLayoutEffect, useRef, useState } from 'react';
 import { BookOpen, ChevronDown, X } from 'lucide-react';
 
 const sections = [
@@ -64,6 +64,9 @@ export default function UserGuide() {
   const dialog = useRef<HTMLDialogElement>(null);
   const trigger = useRef<HTMLButtonElement>(null);
   const [open, setOpen] = useState(false);
+  useLayoutEffect(() => {
+    if (open) dialog.current?.showModal();
+  }, [open]);
   return (
     <>
       <button
@@ -74,10 +77,7 @@ export default function UserGuide() {
         aria-haspopup="dialog"
         aria-expanded={open}
         aria-controls="user-guide"
-        onClick={() => {
-          dialog.current?.showModal();
-          setOpen(true);
-        }}
+        onClick={() => setOpen(true)}
       >
         <BookOpen size={17} aria-hidden="true" />
         <span>Hướng dẫn sử dụng</span>
@@ -87,6 +87,7 @@ export default function UserGuide() {
         id="user-guide"
         className="user-guide"
         aria-labelledby="user-guide-title"
+        inert={!open}
         onClose={() => {
           setOpen(false);
           trigger.current?.focus();

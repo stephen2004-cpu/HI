@@ -1,4 +1,5 @@
 import { taskDeletionIssue, taskSeriesDeletionIssue } from '../taskDeletion';
+import { Check } from 'lucide-react';
 import TaskScopeChoice from './TaskScopeChoice';
 import {
   scheduleOf,
@@ -451,6 +452,7 @@ export default function TaskBoard({
       <article
         className={`task-card ${t.completed ? 'task-done' : ''}`}
         key={t.id}
+        data-editing={editing === t.id || undefined}
         draggable={!loaded.error}
         style={{ borderLeftColor: groups.find((g) => g.id === t.group)!.color }}
         onDragStart={(e) => {
@@ -461,27 +463,30 @@ export default function TaskBoard({
         onDragEnd={() => setDragging(null)}
       >
         <label>
-          <input
-            type="checkbox"
-            checked={t.completed}
-            disabled={loaded.error || deleteBusy}
-            onChange={() =>
-              commit(
-                tasks.map((x) =>
-                  x.id === t.id
-                    ? {
-                        ...x,
-                        completed: !x.completed,
-                        status: !x.completed
-                          ? ('done' as const)
-                          : ('todo' as const),
-                      }
-                    : x,
-                ),
-              )
-            }
-          />
-          <span>{t.title}</span>
+          <span className="task-checkbox">
+            <input
+              type="checkbox"
+              checked={t.completed}
+              disabled={loaded.error || deleteBusy}
+              onChange={() =>
+                commit(
+                  tasks.map((x) =>
+                    x.id === t.id
+                      ? {
+                          ...x,
+                          completed: !x.completed,
+                          status: !x.completed
+                            ? ('done' as const)
+                            : ('todo' as const),
+                        }
+                      : x,
+                  ),
+                )
+              }
+            />
+            <Check size={14} strokeWidth={3} aria-hidden="true" />
+          </span>
+          <span className="task-title">{t.title}</span>
         </label>
         <div className="task-card-meta">
           <span
