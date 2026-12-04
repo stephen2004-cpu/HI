@@ -589,13 +589,6 @@ progress::-moz-progress-bar {
   font-size: 12px;
   font-weight: 600;
 }
-.report-filters {
-  gap: 16px;
-  padding-block: 12px;
-}
-.report-filters label {
-  color: var(--muted);
-}
 .history {
   padding: 22px;
   border: 1px solid var(--ui-edge);
@@ -1880,7 +1873,7 @@ body:has(.app-shell--calendar) {
   }
   .calendar-rail .app-nav {
     display: grid;
-    grid-template-columns: repeat(4, minmax(0, 1fr));
+    grid-template-columns: repeat(3, minmax(0, 1fr));
   }
   .calendar-rail .app-nav button {
     min-height: 29px;

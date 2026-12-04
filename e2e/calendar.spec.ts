@@ -86,14 +86,12 @@ test('calendar first navigation, manual scheduling, edit, colors, restore and re
     .click();
   await page
     .getByRole('navigation')
-    .getByRole('button', { name: 'Thống kê', exact: true })
+    .getByRole('button', { name: 'Tổng quan', exact: true })
     .click();
   await expect(
-    page
-      .locator('table')
-      .first()
-      .getByRole('row')
-      .filter({ hasText: 'Lập trình lịch' }),
+    page.locator('.metric-grid article').filter({
+      hasText: 'Planned Calendar Duration',
+    }),
   ).toContainText('2 giờ');
   await page
     .getByRole('navigation')
@@ -357,15 +355,14 @@ test('linked focus continues across navigation and reload and reports actual', a
     .toBe(1);
   await page
     .getByRole('navigation')
-    .getByRole('button', { name: 'Thống kê', exact: true })
+    .getByRole('button', { name: 'Tổng quan', exact: true })
     .click();
-  await expect(
-    page.getByRole('row').filter({ hasText: 'Focus task' }),
-  ).toContainText('2 giây');
+  const actualFocus = page.locator('.metric-grid article').filter({
+    hasText: 'Actual Focus Time đã lưu',
+  });
+  await expect(actualFocus).toContainText('2 giây');
   await page.reload();
-  await expect(
-    page.getByRole('row').filter({ hasText: 'Focus task' }),
-  ).toContainText('2 giây');
+  await expect(actualFocus).toContainText('2 giây');
 });
 test('scheduling from an hour slot, moving and resizing a block preserve task priority', async ({
   page,

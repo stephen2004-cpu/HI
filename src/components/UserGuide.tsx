@@ -7,7 +7,7 @@ const sections = [
     steps: [
       'Dùng thanh điều hướng để mở từng màn hình. Lịch là màn hình mặc định; bạn có thể mở Focus và dùng Timer ngay ở chế độ khách.',
       'Tạo Task, chọn nhóm ưu tiên, đưa việc vào Lịch rồi mở Focus khi bắt đầu làm. Bạn cũng có thể dùng Timer mà không chọn Task.',
-      'Mở Tổng quan để xem tình hình chung và Thống kê để xem thời gian đã ghi nhận. Vào Cài đặt để xuất bản sao lưu JSON trước những thay đổi quan trọng.',
+      'Mở Tổng quan để xem tình hình chung và thời gian đã ghi nhận. Vào Cài đặt để xuất bản sao lưu JSON trước những thay đổi quan trọng.',
     ],
   },
   {

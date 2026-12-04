@@ -39,7 +39,6 @@ test('original Concept 02 mark and native icon assets load across all screens wi
     'Thói quen',
     'Focus',
     'Tổng quan',
-    'Thống kê',
     'Cài đặt',
   ]) {
     await page

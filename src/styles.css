@@ -1918,19 +1918,6 @@ footer p {
   color: var(--gold);
   margin-top: 12px;
 }
-.report-scroll {
-  overflow: auto;
-}
-.report-scroll table {
-  width: 100%;
-  border-collapse: collapse;
-}
-.report-scroll td,
-.report-scroll th {
-  text-align: left;
-  padding: 14px;
-  border-bottom: 1px solid var(--line);
-}
 .planner-settings {
   max-width: 700px;
 }
@@ -2157,19 +2144,6 @@ main:has(.linked-focus) {
 .linked-focus .mode-tabs button {
   padding: 10px 6px;
   font-size: 11px;
-}
-.report-filters {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 15px;
-}
-.report-filters label {
-  display: grid;
-  gap: 6px;
-}
-.report-filters input,
-.report-filters select {
-  padding: 10px;
 }
 .dashboard-hero {
   border: 1px solid var(--gold);

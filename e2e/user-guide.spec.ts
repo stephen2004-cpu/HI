@@ -33,7 +33,6 @@ test('help is readable, collapsible, modal and read-only on every screen', async
     'Thói quen',
     'Focus',
     'Tổng quan',
-    'Thống kê',
     'Cài đặt',
   ]) {
     await page

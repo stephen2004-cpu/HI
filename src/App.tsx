@@ -87,7 +87,6 @@ export default function App() {
     'Thói quen',
     'Focus',
     'Tổng quan',
-    'Thống kê',
     'Cài đặt',
   ];
   const [screen, setScreen] = useState(() =>
@@ -868,15 +867,13 @@ export default function App() {
           />
         )}
         {screen === 'Thói quen' && <HabitTracker connect={connectHabit} />}
-        {(screen === 'Tổng quan' || screen === 'Thống kê') && (
+        {screen === 'Tổng quan' && (
           <Insights
             tasks={taskState.tasks}
             planner={displayPlanner}
             snapshot={data.snapshot}
-            overview={screen === 'Tổng quan'}
             go={navigate}
             focusTask={focusTask}
-            reviews={reviewState.reviews}
           />
         )}
         {screen === 'Cài đặt' && (

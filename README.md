@@ -134,9 +134,8 @@ lập; kéo thả cảm ứng trên thiết bị thật cần kiểm tra thủ c
 
 ## Calendar-first workspace
 
-Bảy màn hình riêng: Lịch (mặc định), Task, Thói quen, Focus, Tổng quan, Thống kê,
-Cài đặt. Hash navigation giữ màn hình sau khi tải lại; timer vẫn chạy khi
-chuyển màn hình. Tuần mặc định bắt đầu thứ Hai, có đủ bảy ngày, trục 24 giờ
+Sáu màn hình riêng: Lịch (mặc định), Task, Thói quen, Focus, Tổng quan và Cài đặt.
+Hash navigation giữ màn hình sau khi tải lại; timer vẫn chạy khi chuyển màn hình. Tuần mặc định bắt đầu thứ Hai, có đủ bảy ngày, trục 24 giờ
 cuộn riêng với hàng ngày và cột giờ cố định. Vuốt ngang bằng hai ngón trên
 trackpad trong chế độ Tuần để xem ngày trước hoặc sau. Trên điện thoại, vuốt
 ngang lịch tuần hoặc chọn chế độ Ngày. Mở Tùy chọn lịch để chọn ngày cụ thể
@@ -161,8 +160,8 @@ Focus có thể chạy độc lập hoặc liên kết một Task. Nhiều phiê
 cùng Task. Không đổi Task giữa phiên đang chạy. Actual mới đo từ thời lượng
 đã tiêu thụ, loại trừ tạm dừng và phiên nghỉ; dừng sớm, bỏ qua, khởi động lại
 vẫn ghi đúng phần đã tập trung. Dữ liệu timer cũ không bị đoán Actual.
-Planned cộng thời lượng tất cả block, kể cả block chồng lấn. Thống kê Actual
-chỉ tính phiên đã vào lịch sử, tối đa 1.000 bản ghi đang được giữ, không gồm
+Planned cộng thời lượng tất cả block, kể cả block chồng lấn. Actual trong
+Tổng quan chỉ tính phiên đã vào lịch sử, tối đa 1.000 bản ghi đang được giữ, không gồm
 phiên đang chạy hoặc các vòng vắng mặt bị bỏ qua theo giới hạn engine cũ.
 Xóa Task giữ lại block và lịch sử liên quan, hiển thị tên Task đã lưu/đã xóa.
 Xóa lịch sử Focus cũng xóa số đo Actual tương ứng; nên xuất sao lưu JSON ở
@@ -198,12 +197,10 @@ có một review, lưu lại sẽ cập nhật cùng review. Task không tự ho
 hết giờ: người dùng xác nhận riêng. Expected Output không tự chép sang Actual
 Output. Kết quả có ghi nhận đạt Expected Output và lý do chênh lệch.
 
-Thống kê Task cộng các record duy nhất, dùng Planned của lượt đo đầu tiên
-(theo thời điểm bắt đầu) làm mốc Task. Time Block có mốc riêng từ lượt đầu
-của block. Sửa cấu hình sau đó không sửa các record cũ. Task chưa có số đo
-không được đánh giá hoàn thành sớm. Lọc ngày/tuần lấy record kết thúc trong
-khoảng chọn; block giao khoảng được cộng toàn bộ, chưa chia nhỏ qua ranh giới
-ngày. Không kết luận mức độ đạt kết quả chỉ từ thời lượng.
+Khi so sánh Planned và Actual của Task, ứng dụng cộng các record duy nhất và
+dùng Planned của lượt đo đầu tiên (theo thời điểm bắt đầu) làm mốc. Sửa cấu
+hình sau đó không sửa các record cũ. Task chưa có số đo không được đánh giá
+hoàn thành sớm. Không kết luận mức độ đạt kết quả chỉ từ thời lượng.
 
 Gợi ý là quy tắc tham khảo, không phải AI: trung vị 3–5 review cùng Task đã
 hoàn thành và được xác nhận đạt Expected Output, loại các lượt mất tập trung/
