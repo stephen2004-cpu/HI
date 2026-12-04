@@ -128,6 +128,12 @@ test('permanent deletion survives offline device conflicts, use-local, refresh, 
     timeout: 15000,
   });
   await p.reload();
+  await expect(
+    p.getByRole('button', { name: 'Tài khoản & đồng bộ', exact: true }),
+  ).toBeVisible();
+  await expect(
+    p.getByRole('heading', { name: 'Thói quen của tôi', exact: true }),
+  ).toBeVisible();
   await expect(p.locator('.habit-table tbody tr')).toHaveCount(0);
   if (
     !(await p

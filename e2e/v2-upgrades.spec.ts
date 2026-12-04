@@ -207,6 +207,8 @@ test('completed calendar status follows the source task on every block and all v
   await expect(page.locator('.time-block')).toHaveCount(0);
   await page.getByLabel('Trạng thái Task', { exact: true }).selectOption('all');
   await page.getByLabel('Chế độ lịch', { exact: true }).selectOption('day');
+  // Scrolling the week can move its leading date on narrow screens.
+  await page.getByRole('button', { name: 'Hôm nay', exact: true }).click();
   await expect(page.locator('.time-block.task-completed')).toHaveCount(2);
   await page.getByLabel('Chế độ lịch', { exact: true }).selectOption('month');
   await expect(page.locator('.month-block.task-completed')).toHaveCount(2);
