@@ -397,6 +397,12 @@ input[type='checkbox']:disabled {
   .task-checkbox svg {
     display: none;
   }
+  .task-card[data-editing],
+  .habit-connect-row[data-editing],
+  .habit-table tbody tr[data-editing] > th {
+    outline: 1px solid Highlight;
+    outline-offset: -1px;
+  }
 }
 .task-actions {
   flex-wrap: wrap;
@@ -818,9 +824,20 @@ progress::-moz-progress-bar {
     box-shadow var(--ui-normal);
 }
 .task-form:focus-within,
-.habit-form:focus-within {
+.habit-form:is(:focus-within, [data-editing]) {
   border-color: #6c5736;
   box-shadow: 0 0 0 1px #d5ac6422;
+}
+.task-form:focus-within:not(.calendar-task-dialog *),
+.habit-form[data-editing] {
+  animation: lbd-setup-in 180ms var(--ui-ease);
+  transform-origin: top center;
+}
+@keyframes lbd-setup-in {
+  from {
+    opacity: 0.92;
+    scale: 0.992;
+  }
 }
 .alarm-banner {
   border-width: 2px;

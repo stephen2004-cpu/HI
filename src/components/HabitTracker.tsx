@@ -215,6 +215,7 @@ export default function HabitTracker({
       {notice && <p role="status">{notice}</p>}
       <form
         className="habit-form workspace-card"
+        data-editing={!!editing || undefined}
         onSubmit={(e) => {
           e.preventDefault();
           if (!draft.name.trim() || !draft.days.length) return;

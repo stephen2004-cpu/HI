@@ -148,7 +148,12 @@ test('completion feedback follows actual saved state and never celebrates a fail
   await card.getByRole('button', { name: 'Sửa', exact: true }).press('Enter');
   await expect(card).toHaveAttribute('data-editing', 'true');
   await expect(page.getByLabel('Tên công việc', { exact: true })).toBeFocused();
+  await expect(page.locator('.task-form')).toHaveCSS(
+    'animation-name',
+    'lbd-setup-in',
+  );
   await page.emulateMedia({ reducedMotion: 'reduce' });
+  await expect(page.locator('.task-form')).toHaveCSS('animation-name', 'none');
   await check.press('Space');
   await expect(check).not.toBeChecked();
   await check.press('Space');

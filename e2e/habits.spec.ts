@@ -49,6 +49,10 @@ test('habits weekly/monthly logs, edit, archive and restoration remain separate 
   await expect(
     page.getByRole('row').filter({ hasText: 'Đi bộ' }),
   ).toHaveAttribute('data-editing', 'true');
+  await expect(page.locator('.habit-form')).toHaveCSS(
+    'animation-name',
+    'lbd-setup-in',
+  );
   await page.getByLabel('Tên thói quen', { exact: true }).fill('Đi bộ nhẹ');
   await page
     .getByRole('button', { name: 'Lưu thói quen', exact: true })
