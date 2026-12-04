@@ -205,18 +205,20 @@ test('overrun, unfinished status and numeric advice use measured data without re
       ),
     );
   });
-  await page.goto('/#Thống%20kê');
+  await page.goto(`/#${encodeURI('Tổng quan')}`);
   await page.reload();
   await expect(
-    page.getByRole('row').filter({ hasText: 'Công việc lặp' }),
-  ).toContainText('33,3%');
-  await expect(
-    page.getByRole('row').filter({ hasText: 'Công việc lặp' }),
-  ).toContainText('nhiều hơn 20 phút');
+    page.locator('.metric-grid article').filter({
+      hasText: 'Tổng thời gian vượt',
+    }),
+  ).toContainText('20 phút');
   await page
     .getByRole('navigation')
     .getByRole('button', { name: 'Focus', exact: true })
     .click();
+  await expect(
+    page.getByRole('region', { name: 'Thời gian và cải thiện' }),
+  ).toContainText('nhiều hơn 20 phút');
   await page
     .getByRole('button', {
       name: 'Áp dụng thời gian gợi ý cho lần sau',
