@@ -199,6 +199,7 @@ test('dialog fades out after Escape, restores keyboard focus and exits immediate
     'data-test-dialog-motion',
     'enter',
   );
+  await expect(layer).toHaveCSS('opacity', '1');
   await page.keyboard.press('Escape');
   await expect(dialog).toHaveCount(0);
   await expect(trigger).toBeFocused();
