@@ -830,13 +830,12 @@ progress::-moz-progress-bar {
 }
 .task-form:focus-within:not(.calendar-task-dialog *),
 .habit-form[data-editing] {
+  /* Keep the inline editor's Checklist drag coordinates stable. */
   animation: lbd-setup-in 180ms var(--ui-ease);
-  transform-origin: top center;
 }
 @keyframes lbd-setup-in {
   from {
     opacity: 0.92;
-    scale: 0.992;
   }
 }
 .alarm-banner {
