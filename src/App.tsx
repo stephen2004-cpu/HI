@@ -894,12 +894,11 @@ export default function App() {
         {screen === 'Focus' && (
           <>
             {unfinishedTasks.length > 0 && (
-              <section
-                className="focus-unfinished workspace-card"
-                aria-labelledby="focus-unfinished-title"
-              >
-                <h2 id="focus-unfinished-title">Task chưa hoàn thành</h2>
-                <p>Bạn có thể quay lại các Task đang làm dở khi sẵn sàng.</p>
+              <details className="focus-unfinished workspace-card">
+                <summary>
+                  <span>Task chưa hoàn thành ({unfinishedTasks.length})</span>
+                  <ChevronRight size={18} aria-hidden="true" />
+                </summary>
                 <ul>
                   {unfinishedTasks.map((task) => (
                     <li key={task.id}>
@@ -941,7 +940,7 @@ export default function App() {
                 {run && (
                   <small>Kết thúc phiên hiện tại trước khi đổi Task.</small>
                 )}
-              </section>
+              </details>
             )}
             <div
               className={`focus-workspace ${run?.taskId || selectedTask ? 'linked-focus' : ''}`}

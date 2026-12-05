@@ -102,9 +102,15 @@ for (const mode of ['timer', 'study'] as const) {
       '00 giờ 25 phút 00 giây',
     );
     await expect(page.locator('.focus-details')).toHaveCount(0);
-    await expect(
-      page.getByRole('region', { name: 'Task chưa hoàn thành', exact: true }),
-    ).toContainText('Đồ án');
+    const summary = page.locator('.focus-unfinished > summary');
+    const resume = page.getByRole('button', {
+      name: 'Quay lại Đồ án',
+      exact: true,
+    });
+    await expect(summary).toHaveText('Task chưa hoàn thành (1)');
+    await expect(resume).toBeHidden();
+    await summary.press('Enter');
+    await expect(resume).toBeVisible();
     await expect(page.locator('.focus-unfinished')).toContainText(
       '1/2 bước hoàn thành',
     );
@@ -124,13 +130,15 @@ for (const mode of ['timer', 'study'] as const) {
     expect(after.timer.snapshot.history[0].actualSeconds).toBeLessThan(33);
     expect(after.planner).toEqual(before.planner);
     expect(after.habits).toEqual(before.habits);
+    await summary.click();
+    await expect(resume).toBeHidden();
     await page.reload();
     await expect(
       page.getByRole('combobox', { name: 'Task đang tập trung', exact: true }),
     ).toHaveValue('');
-    await expect(
-      page.getByRole('button', { name: 'Quay lại Đồ án', exact: true }),
-    ).toBeVisible();
+    await expect(resume).toBeHidden();
+    await summary.click();
+    await expect(resume).toBeVisible();
     expect((await saved(page)).timer.snapshot.history).toEqual(
       after.timer.snapshot.history,
     );
@@ -143,9 +151,7 @@ for (const mode of ['timer', 'study'] as const) {
         () => document.documentElement.scrollWidth <= innerWidth,
       ),
     ).toBe(true);
-    await page
-      .getByRole('button', { name: 'Quay lại Đồ án', exact: true })
-      .click();
+    await resume.click();
     await expect(
       page.getByRole('combobox', { name: 'Task đang tập trung', exact: true }),
     ).toHaveValue('project');
@@ -183,6 +189,7 @@ test('free Focus and an urgent Task do not inherit the deferred Task or its bloc
   await page
     .getByRole('button', { name: 'Bắt đầu tập trung', exact: true })
     .click();
+  await page.locator('.focus-unfinished > summary').click();
   await expect(
     page.getByRole('button', { name: 'Quay lại Đồ án', exact: true }),
   ).toBeDisabled();

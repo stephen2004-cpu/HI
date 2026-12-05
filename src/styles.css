@@ -3023,7 +3023,6 @@ main:has(.linked-focus) {
   justify-items: start;
 }
 .focus-free-action small,
-.focus-unfinished p,
 .focus-unfinished small {
   color: var(--muted);
   line-height: 1.6;
@@ -3031,9 +3030,28 @@ main:has(.linked-focus) {
 .focus-unfinished {
   margin-bottom: 24px;
 }
-.focus-unfinished h2 {
-  margin: 0;
+.focus-unfinished > summary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  list-style: none;
+  cursor: pointer;
   font-size: 18px;
+  font-weight: 700;
+}
+.focus-unfinished > summary::-webkit-details-marker {
+  display: none;
+}
+.focus-unfinished > summary:focus-visible {
+  outline: 2px solid var(--gold);
+  outline-offset: 4px;
+}
+.focus-unfinished > summary svg {
+  flex-shrink: 0;
+}
+.focus-unfinished[open] > summary svg {
+  transform: rotate(90deg);
 }
 .focus-unfinished ul {
   list-style: none;
