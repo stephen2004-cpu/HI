@@ -51,9 +51,12 @@ test('task setup, calendar to workspace, live edits and outcome remain after rel
   const before = await page.evaluate(
     () => JSON.parse(localStorage.getItem('lbd-focus-v2-timer')!).snapshot.run,
   );
-  await page
-    .getByRole('textbox', { name: 'Notes — Thông tin làm việc', exact: true })
-    .fill('Nguồn tham khảo');
+  await expect(
+    page.getByRole('textbox', {
+      name: 'Notes — Thông tin làm việc',
+      exact: true,
+    }),
+  ).toHaveCount(0);
   await page.getByLabel('Hoàn thành bước 1').check();
   await page.getByLabel('Actual Output — Kết quả thực tế').fill('Đã có dàn ý');
   const after = await page.evaluate(
@@ -89,12 +92,9 @@ test('task setup, calendar to workspace, live edits and outcome remain after rel
     ).toBe(true);
   }
   await page.reload();
-  await expect(
-    page.getByRole('textbox', {
-      name: 'Notes — Thông tin làm việc',
-      exact: true,
-    }),
-  ).toHaveValue('Nguồn tham khảo');
+  await expect(page.getByLabel('Actual Output — Kết quả thực tế')).toHaveValue(
+    'Đã có dàn ý',
+  );
   await expect(page.getByLabel('Hoàn thành bước 1')).toBeChecked();
   await expect(
     page.getByRole('heading', { name: 'Ghi nhận kết quả phiên' }),

@@ -2279,9 +2279,6 @@ main:has(.linked-focus) {
   resize: vertical;
   border-radius: 10px;
 }
-.focus-details .notes-card textarea {
-  min-height: 170px;
-}
 .focus-details .output-text {
   font-size: 14px;
   line-height: 1.8;

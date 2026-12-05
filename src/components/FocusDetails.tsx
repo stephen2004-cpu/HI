@@ -1,4 +1,4 @@
-import { FileText, Target, ChartNoAxesColumnIncreasing } from 'lucide-react';
+import { Target, ChartNoAxesColumnIncreasing } from 'lucide-react';
 import { useState, useEffect } from 'react';
 import type { Task } from '../tasks';
 import { Checklist } from './TaskSetup';
@@ -55,23 +55,6 @@ export default function FocusDetails({
         </p>
       </header>
       <Checklist task={task} change={change} />
-      <section
-        className="workspace-card notes-card"
-        aria-labelledby="workspace-notes"
-      >
-        <h3 id="workspace-notes">
-          <span className="workspace-icon">
-            <FileText size={20} />
-          </span>
-          Notes — Thông tin làm việc
-        </h3>
-        <textarea
-          aria-label="Notes — Thông tin làm việc"
-          value={task.notes}
-          onChange={(e) => change({ notes: e.target.value })}
-          placeholder="Ghi lại thông tin cần dùng khi làm việc…"
-        />
-      </section>
       <div className="workspace-outputs">
         <section
           className="workspace-card expected-card"
