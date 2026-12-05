@@ -142,7 +142,7 @@ test('task setup, calendar to workspace, live edits and outcome remain after rel
   ).toBeVisible();
 });
 
-test('overrun, unfinished status and numeric advice use measured data without rewriting history', async ({
+test('overrun stays in Overview while Focus omits time advice and preserves history', async ({
   page,
 }) => {
   await page.goto('/');
@@ -217,16 +217,24 @@ test('overrun, unfinished status and numeric advice use measured data without re
     .getByRole('button', { name: 'Focus', exact: true })
     .click();
   await expect(
-    page.getByRole('region', { name: 'Thời gian và cải thiện' }),
-  ).toContainText('nhiều hơn 20 phút');
-  await page
-    .getByRole('button', {
-      name: 'Áp dụng thời gian gợi ý cho lần sau',
-      exact: true,
-    })
-    .click();
-  await expect(page.getByLabel('Giờ', { exact: true })).toHaveValue('1');
-  await expect(page.getByLabel('Phút', { exact: true })).toHaveValue('10');
+    page.getByRole('heading', { name: 'Công việc lặp', exact: true }),
+  ).toBeVisible();
+  await expect(
+    page.getByText('Actual Focus đã lưu:', { exact: false }),
+  ).toHaveCount(0);
+  await expect(
+    page.getByRole('heading', { name: 'Gợi ý cho lần làm tiếp theo' }),
+  ).toHaveCount(0);
+  await expect(
+    page.getByRole('button', { name: 'Áp dụng thời gian gợi ý cho lần sau' }),
+  ).toHaveCount(0);
+  expect(
+    await page.evaluate(
+      () =>
+        JSON.parse(localStorage.getItem('lbd-focus-v2-tasks')!).tasks[0].timing
+          .focusMinutes,
+    ),
+  ).toBe(60);
   expect(
     await page.evaluate(
       () =>

@@ -2152,9 +2152,7 @@ main:has(.linked-focus) {
   background: var(--raised);
 }
 .focus-details .session-review {
-  border-top: 1px solid var(--line);
   margin-top: 20px;
-  padding-top: 14px;
 }
 .linked-focus .settings-grid {
   grid-template-columns: 1fr;
@@ -2297,16 +2295,6 @@ main:has(.linked-focus) {
   color: #8fc8a0;
   border-color: #446950;
   background: #274332;
-}
-.focus-details .workspace-reflection {
-  margin-top: 22px;
-  color: #b9b5ad;
-  font-size: 13px;
-  line-height: 1.8;
-}
-.workspace-reflection h3 {
-  margin: 18px 0 12px;
-  color: var(--cream);
 }
 .focus-details .checklist {
   position: relative;
