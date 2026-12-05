@@ -2074,10 +2074,6 @@ main:has(.linked-focus) {
 .linked-focus .time-display {
   font-size: 60px;
 }
-.focus-plan {
-  color: var(--gold);
-  font-size: 13px;
-}
 .output-text {
   white-space: pre-wrap;
 }
@@ -2099,6 +2095,8 @@ main:has(.linked-focus) {
   padding: 0 3px;
 }
 .schedule-warning {
+  color: var(--gold);
+  font-size: 13px;
   border-left: 3px solid var(--gold);
   padding: 10px;
   background: var(--raised);
@@ -3016,13 +3014,6 @@ main:has(.linked-focus) {
   color: #151412;
 }
 
-/* Return to free Focus while keeping unfinished work within reach. */
-.focus-free-action {
-  display: grid;
-  gap: 8px;
-  justify-items: start;
-}
-.focus-free-action small,
 .focus-unfinished small {
   color: var(--muted);
   line-height: 1.6;

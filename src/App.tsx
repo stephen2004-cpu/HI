@@ -38,7 +38,6 @@ import {
   advance,
   begin,
   current,
-  duration,
   formatClock,
   record,
   remaining,
@@ -972,87 +971,33 @@ export default function App() {
                     </select>
                   </label>
                   {(run?.taskId || selectedTask) && (
-                    <div className="focus-free-action">
-                      <button
-                        className="button outline"
-                        onClick={returnToFreeFocus}
-                      >
-                        <ArrowUpRight size={16} /> Về Focus tự do
-                      </button>
-                      {run && (
-                        <small>
-                          Kết thúc phiên hiện tại, giữ thời gian đã làm và tiến
-                          độ Task.
-                        </small>
-                      )}
-                    </div>
+                    <button
+                      className="button outline"
+                      onClick={returnToFreeFocus}
+                    >
+                      <ArrowUpRight size={16} /> Về Focus tự do
+                    </button>
                   )}
                 </div>
-                <div className="focus-plan">
-                  {linkedBlock &&
-                    (linkedBlock.end - linkedBlock.start) / 1000 <
-                      (run?.plannedFocusSeconds ??
+                {linkedBlock &&
+                  (linkedBlock.end - linkedBlock.start) / 1000 <
+                    (run?.plannedFocusSeconds ??
+                      (mode === 'study'
+                        ? s.sessions
+                            .filter((x) => x.kind === 'study')
+                            .reduce((n, x) => n + x.seconds, 0)
+                        : s.hours * 3600 + s.minutes * 60 + s.seconds)) +
+                      (run?.plannedBreakSeconds ??
                         (mode === 'study'
                           ? s.sessions
-                              .filter((x) => x.kind === 'study')
+                              .filter((x) => x.kind === 'break')
                               .reduce((n, x) => n + x.seconds, 0)
-                          : s.hours * 3600 + s.minutes * 60 + s.seconds)) +
-                        (run?.plannedBreakSeconds ??
-                          (mode === 'study'
-                            ? s.sessions
-                                .filter((x) => x.kind === 'break')
-                                .reduce((n, x) => n + x.seconds, 0)
-                            : 0)) && (
-                      <p role="status" className="schedule-warning">
-                        Time Block ngắn hơn tổng Focus và nghỉ. Bạn có thể tăng
-                        thời lượng block trong Lịch.
-                      </p>
-                    )}
-                  {run && (
-                    <p>
-                      Actual Focus trong phiên hiện tại:{' '}
-                      {run.measured
-                        ? duration(
-                            active?.kind === 'study'
-                              ? Math.max(
-                                  0,
-                                  active.seconds - remaining(run, now) / 1000,
-                                )
-                              : 0,
-                          )
-                        : 'Chưa có dữ liệu'}
+                          : 0)) && (
+                    <p role="status" className="schedule-warning">
+                      Time Block ngắn hơn tổng Focus và nghỉ. Bạn có thể tăng
+                      thời lượng block trong Lịch.
                     </p>
                   )}
-                  <p>
-                    Planned Focus:{' '}
-                    {duration(
-                      run?.plannedFocusSeconds ??
-                        (mode === 'study'
-                          ? s.sessions
-                              .filter((x) => x.kind === 'study')
-                              .reduce((n, x) => n + x.seconds, 0)
-                          : seconds),
-                    )}
-                  </p>
-                  {run && (
-                    <p>
-                      Phiên {run.index + 1}/{run.sessions.length} ·{' '}
-                      {active?.kind === 'break'
-                        ? 'Đang nghỉ'
-                        : 'Đang tập trung'}{' '}
-                      · Nghỉ tiếp theo:{' '}
-                      {run.sessions
-                        .slice(run.index + 1)
-                        .find((x) => x.kind === 'break')?.seconds
-                        ? duration(
-                            run.sessions
-                              .slice(run.index + 1)
-                              .find((x) => x.kind === 'break')!.seconds,
-                          )
-                        : 'Không có'}
-                    </p>
-                  )}
-                </div>
                 <section className="intro">
                   <div className="eyebrow">
                     <span /> ÍT XAO NHÃNG. NHIỀU GIÁ TRỊ.

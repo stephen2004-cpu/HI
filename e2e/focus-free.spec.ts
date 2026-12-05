@@ -90,6 +90,11 @@ for (const mode of ['timer', 'study'] as const) {
       })
       .click();
     await page.clock.fastForward(30000);
+    await expect(
+      page.getByText(
+        /Kết thúc phiên hiện tại, giữ thời gian|Actual Focus trong phiên hiện tại:|Planned Focus:|Nghỉ tiếp theo:/,
+      ),
+    ).toHaveCount(0);
     const before = await saved(page);
     await page
       .getByRole('button', { name: 'Về Focus tự do', exact: true })
