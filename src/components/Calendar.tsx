@@ -468,7 +468,10 @@ export default function Calendar({
                       }}
                     >
                       {progressIndicator(b.taskId, false)}
-                      <TimeBlockProgressStatus task={tasksById.get(b.taskId)} />
+                      <TimeBlockProgressStatus
+                        task={tasksById.get(b.taskId)}
+                        showCompletionLabel
+                      />
                       {tasksById.get(b.taskId)?.title || b.title} ·{' '}
                       {new Date(b.start).toLocaleTimeString('vi-VN', {
                         hour: '2-digit',

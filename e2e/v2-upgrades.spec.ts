@@ -199,6 +199,9 @@ test('completed calendar status follows the source task on every block and all v
     fullPage: true,
   });
   await expect(page.locator('.time-block .block-completed-label')).toHaveCount(
+    0,
+  );
+  await expect(page.locator('.time-block .block-completion-check')).toHaveCount(
     2,
   );
   await page.getByLabel('Tùy chọn lịch', { exact: true }).click();
@@ -213,6 +216,9 @@ test('completed calendar status follows the source task on every block and all v
   await expect(page.locator('.time-block.task-completed')).toHaveCount(2);
   await page.getByLabel('Chế độ lịch', { exact: true }).selectOption('month');
   await expect(page.locator('.month-block.task-completed')).toHaveCount(2);
+  await expect(page.locator('.month-block .block-completed-label')).toHaveCount(
+    2,
+  );
   expect(
     await page.evaluate(() => localStorage.getItem('lbd-focus-v2-planner')),
   ).toBe(planner);

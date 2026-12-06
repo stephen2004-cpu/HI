@@ -102,12 +102,19 @@ export default function TimeBlockProgress({
   );
 }
 
-export function TimeBlockProgressStatus({ task }: { task?: Task }) {
+export function TimeBlockProgressStatus({
+  task,
+  showCompletionLabel = false,
+}: {
+  task?: Task;
+  showCompletionLabel?: boolean;
+}) {
   const { done, total } = checklistProgress(task?.checklist);
-  if (!total && !task?.completed) return null;
+  const showCompleted = showCompletionLabel && task?.completed;
+  if (!total && !showCompleted) return null;
   return (
     <span className="block-progress-status">
-      {task?.completed && (
+      {showCompleted && (
         <span className="block-completed-label">
           <span aria-hidden="true">✓</span> Đã hoàn thành
         </span>

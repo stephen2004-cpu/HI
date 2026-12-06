@@ -1009,11 +1009,6 @@ footer {
   line-height: 1.25;
   white-space: nowrap;
 }
-.time-block .block-completed-label {
-  max-width: 100%;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
 .block-step-progress {
   background: #101811d9;
   color: #fff2d7;
@@ -1037,7 +1032,8 @@ footer {
 .time-block.compact-block .block-step-progress {
   display: none;
 }
-.time-block.compact-block:not(.task-completed) .block-progress-status {
+.time-block:is(.compact-block, .tall-block.task-completed)
+  .block-progress-status {
   margin: 0;
 }
 .time-block.task-completed :is(.edit-block, .resize-handle) {

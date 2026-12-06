@@ -87,7 +87,8 @@ test('checklist fills the Time Block outline, celebrates once and reopens only t
   );
   await expect(effects).toHaveCount(0);
   await expect(block).toHaveCSS('background-color', 'rgb(7, 61, 41)');
-  await expect(block.getByText('Đã hoàn thành')).toBeVisible();
+  await expect(block.getByText('Đã hoàn thành')).toHaveCount(0);
+  await expect(block).toHaveAccessibleDescription('Đã hoàn thành · 4/4 bước');
   await expect(badge.getByText('100%', { exact: true })).toBeVisible();
   const cardBounds = (await block.boundingBox())!;
   const badgeBounds = (await badge.boundingBox())!;
