@@ -115,6 +115,11 @@ test('task setup, calendar to workspace, live edits and outcome remain after rel
       0,
     ),
   ).toBe(2);
+  const acknowledgeAlarm = page.getByRole('button', {
+    name: 'Tắt chuông',
+    exact: true,
+  });
+  if (await acknowledgeAlarm.isVisible()) await acknowledgeAlarm.click();
   await page.getByLabel('Lý do chênh lệch').selectOption('Bị gián đoạn');
   await page
     .getByRole('button', { name: 'Xác nhận Task hoàn thành', exact: true })

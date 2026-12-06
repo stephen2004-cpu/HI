@@ -1,13 +1,19 @@
 import { Target, ChartNoAxesColumnIncreasing } from 'lucide-react';
 import { useState, useEffect } from 'react';
 import type { Task } from '../tasks';
+import type { ChecklistStep } from '../checklist';
 import { Checklist } from './TaskSetup';
+import TaskScopeChoice from './TaskScopeChoice';
 import type { Snapshot } from '../engine';
 import { reasons, totals, type Review } from '../performance';
+
+const checklistContent = (steps: ChecklistStep[]) =>
+  JSON.stringify(steps.map(({ done: _done, ...step }) => step));
 
 export default function FocusDetails({
   task,
   change,
+  saveChecklistScope,
   snapshot,
   blockId,
   reviews,
@@ -16,6 +22,11 @@ export default function FocusDetails({
 }: {
   task: Task;
   change: (p: Partial<Task>) => boolean;
+  saveChecklistScope: (
+    baseline: Task,
+    checklist: ChecklistStep[],
+    scope: 'single' | 'all',
+  ) => boolean;
   snapshot: Snapshot;
   blockId?: string;
   reviews: Review[];
@@ -30,6 +41,31 @@ export default function FocusDetails({
     [comment, setComment] = useState(''),
     [expectedMet, setExpectedMet] = useState(false),
     [message, setMessage] = useState('');
+  const [checklistDraft, setChecklistDraft] = useState<{
+    baseline: Task;
+    steps: ChecklistStep[];
+  } | null>(null);
+  const updateChecklist = (patch: Partial<Task>) => {
+    if (!task.repeatSeriesId || !patch.checklist) return change(patch);
+    const previous = checklistDraft?.steps ?? task.checklist ?? [];
+    if (
+      !checklistDraft &&
+      checklistContent(previous) === checklistContent(patch.checklist)
+    )
+      return change(patch);
+    setChecklistDraft({
+      baseline: checklistDraft?.baseline ?? task,
+      steps: patch.checklist,
+    });
+    return true;
+  };
+  const saveChecklist = (scope: 'single' | 'all') => {
+    if (
+      checklistDraft &&
+      saveChecklistScope(checklistDraft.baseline, checklistDraft.steps, scope)
+    )
+      setChecklistDraft(null);
+  };
   useEffect(() => {
     const existing = reviews.find((r) => r.runId === latest?.focusRunId);
     setReason(existing?.reason ?? '');
@@ -46,7 +82,22 @@ export default function FocusDetails({
             : 'Phiên không gắn Time Block'}
         </p>
       </header>
-      <Checklist task={task} change={change} />
+      <Checklist
+        task={
+          checklistDraft ? { ...task, checklist: checklistDraft.steps } : task
+        }
+        change={updateChecklist}
+        draftOnly={!!task.repeatSeriesId}
+      />
+      {checklistDraft && (
+        <TaskScopeChoice
+          name="Phạm vi lưu Checklist"
+          description={`Lưu thay đổi Checklist chỉ cho ngày ${task.repeatDate}, hay áp dụng chung cho chuỗi lặp? Các lần đã hoàn thành hoặc có lịch sử Focus giữ Checklist riêng.`}
+          onSingle={() => saveChecklist('single')}
+          onAll={() => saveChecklist('all')}
+          onCancel={() => setChecklistDraft(null)}
+        />
+      )}
       <div className="workspace-outputs">
         <section
           className="workspace-card expected-card"

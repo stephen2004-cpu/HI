@@ -187,6 +187,15 @@ it('all-series color/name changes patch only edited fields, preserve per-date pr
 });
 it('shared checklist edits keep each date done state, private steps/documents and completed historical checklists', () => {
   const { tasks, root, instance } = fixture();
+  const privateSourceStep = {
+    id: 'source-private',
+    text: 'Bước chỉ của lần đang sửa',
+    done: true,
+  };
+  const baseline = {
+    ...instance,
+    checklist: [...instance.checklist!, privateSourceStep],
+  };
   const others = tasks.filter(
     (t) => t.repeatSeriesId === root.id && t.id !== instance.id,
   );
@@ -195,6 +204,7 @@ it('shared checklist edits keep each date done state, private steps/documents an
       ? {
           ...t,
           checklist: [
+            { id: 'private-step', text: 'Bước riêng', done: true },
             {
               ...t.checklist![0],
               done: true,
@@ -203,37 +213,35 @@ it('shared checklist edits keep each date done state, private steps/documents an
                 { id: 'private', name: 'Riêng', url: 'https://example.org' },
               ],
             },
-            { id: 'private-step', text: 'Bước riêng', done: true },
           ],
         }
       : t.id === others[1].id
         ? { ...t, completed: true }
-        : t,
+        : t.id === instance.id
+          ? baseline
+          : t,
   );
-  const draft = {
-    ...instance,
-    checklist: [
-      {
-        ...instance.checklist![0],
-        text: 'Chuẩn bị mới',
-        documents: [
-          { id: 'doc', name: 'Đổi tên gốc', url: 'https://example.com' },
-        ],
-      },
-    ],
+  const sharedStep = {
+    ...instance.checklist![0],
+    text: 'Chuẩn bị mới',
+    documents: [{ id: 'doc', name: 'Đổi tên gốc', url: 'https://example.com' }],
   };
-  const next = editAllTaskRepeat(nextTasks, instance, draft, settings);
+  const draft = { ...baseline, checklist: [sharedStep, privateSourceStep] };
+  const next = editAllTaskRepeat(nextTasks, baseline, draft, settings);
   expect(next.find((t) => t.id === others[0].id)?.checklist).toEqual([
+    { id: 'private-step', text: 'Bước riêng', done: true },
     {
-      ...draft.checklist[0],
+      ...sharedStep,
       done: true,
       documents: [
-        ...draft.checklist[0].documents,
+        ...sharedStep.documents,
         { id: 'private', name: 'Riêng', url: 'https://example.org' },
       ],
     },
-    { id: 'private-step', text: 'Bước riêng', done: true },
   ]);
+  expect(
+    next.find((t) => t.id === root.id)?.repeat?.rules[0].template.checklist,
+  ).toEqual([{ ...sharedStep, done: false }]);
   expect(next.find((t) => t.id === others[1].id)?.checklist).toEqual(
     nextTasks.find((t) => t.id === others[1].id)?.checklist,
   );

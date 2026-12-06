@@ -107,7 +107,7 @@ export default function StepMaterials({
       reset();
       setNotice(
         latest.current.draftOnly
-          ? 'Đã cập nhật bản nháp tài liệu. Nhấn Lưu Task hoặc Thêm Task để lưu thay đổi.'
+          ? 'Đã cập nhật bản nháp tài liệu. Lưu thay đổi của Task để áp dụng.'
           : 'Đã lưu tài liệu vào Task. Dữ liệu tài khoản sẽ được đồng bộ theo trạng thái trên trang.',
       );
     } catch (e) {

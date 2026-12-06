@@ -69,6 +69,8 @@ import {
   type TaskGroupChange,
 } from './tasks';
 import FocusDetails from './components/FocusDetails';
+import type { ChecklistStep } from './checklist';
+import { editAllTaskRepeat, repeatSettings } from './taskRecurrence';
 import HabitTracker from './components/HabitTracker';
 import UserGuide from './components/UserGuide';
 import { validDate, loadHabits, habitOccurrence, type Habit } from './habits';
@@ -150,6 +152,57 @@ export default function App() {
     if (ok && patch.timing && !dataRef.current.snapshot.run)
       selectTask(selectedTask, selectedBlock);
     return ok;
+  };
+  const saveFocusChecklist = (
+    baseline: Task,
+    checklist: ChecklistStep[],
+    scope: 'single' | 'all',
+  ) => {
+    try {
+      const stored = readTaskStore();
+      const task = stored.tasks.find((t) => t.id === baseline.id);
+      const root = stored.tasks.find((t) => t.id === baseline.repeatSeriesId);
+      if (
+        stored.error ||
+        !task ||
+        task.deletedAt !== undefined ||
+        task.repeatSeriesId !== baseline.repeatSeriesId ||
+        task.repeatDate !== baseline.repeatDate ||
+        root?.deletedAt !== undefined ||
+        JSON.stringify(task.checklist) !== JSON.stringify(baseline.checklist)
+      )
+        throw Error(
+          'Checklist đã thay đổi hoặc không còn tồn tại. Hủy bản nháp để xem bản mới nhất.',
+        );
+      const edited = { ...task, checklist };
+      const next =
+        scope === 'all'
+          ? editAllTaskRepeat(
+              stored.tasks,
+              task,
+              edited,
+              repeatSettings(root, task.repeatDate),
+              taskProtectedIds(),
+            )
+          : stored.tasks.map((t) =>
+              t.id === task.id ? { ...edited, repeatOverride: true } : t,
+            );
+      if (!writeTaskStore(next))
+        throw Error(
+          'Không lưu được Checklist. Bản nháp được giữ để bạn thử lại.',
+        );
+      setNotice(
+        scope === 'all'
+          ? 'Đã lưu Checklist cho chuỗi lặp.'
+          : 'Đã lưu Checklist cho riêng lần này.',
+      );
+      return true;
+    } catch (error) {
+      setNotice(
+        error instanceof Error ? error.message : 'Không lưu được Checklist.',
+      );
+      return false;
+    }
   };
   const saveReview = (r: Review) => {
     if (reviewState.error) return false;
@@ -1334,6 +1387,7 @@ export default function App() {
                     (t) => t.id === (run?.taskId || selectedTask),
                   )!}
                   change={changeTask}
+                  saveChecklistScope={saveFocusChecklist}
                   snapshot={data.snapshot}
                   blockId={run?.blockId || selectedBlock}
                   reviews={reviewState.reviews}

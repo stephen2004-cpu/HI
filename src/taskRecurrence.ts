@@ -447,39 +447,48 @@ function editSharedChecklist(
 ) {
   const prior = new Map((before ?? []).map((s) => [s.id, s]));
   const current = new Map((existing ?? []).map((s) => [s.id, s]));
-  const edited = (after ?? []).map((step) => {
+  const edited = (after ?? []).flatMap((step) => {
     const old = prior.get(step.id),
       live = current.get(step.id);
-    const result = { ...structuredClone(step), done: live?.done ?? false };
-    if (old && live) {
-      if (old.text === step.text) result.text = live.text;
-      const previousDocs = new Map((old.documents ?? []).map((d) => [d.id, d]));
-      const nextDocs = new Map((step.documents ?? []).map((d) => [d.id, d]));
-      const documents = (live.documents ?? [])
-        .filter((d) => !previousDocs.has(d.id) || nextDocs.has(d.id))
-        .map((d) =>
-          nextDocs.has(d.id) &&
-          JSON.stringify(previousDocs.get(d.id)) !==
-            JSON.stringify(nextDocs.get(d.id))
-            ? structuredClone(nextDocs.get(d.id)!)
-            : d,
-        );
-      for (const d of step.documents ?? [])
-        if (
-          !documents.some((x) => x.id === d.id) &&
-          JSON.stringify(previousDocs.get(d.id)) !== JSON.stringify(d)
-        )
-          documents.push(structuredClone(d));
-      result.documents = documents.length ? documents : undefined;
-    }
-    return result;
+    if (!old) return [{ ...structuredClone(step), done: live?.done ?? false }];
+    const previousDocs = new Map((old.documents ?? []).map((d) => [d.id, d]));
+    const nextDocs = new Map((step.documents ?? []).map((d) => [d.id, d]));
+    const changedDocs = (step.documents ?? []).filter(
+      (d) => JSON.stringify(previousDocs.get(d.id)) !== JSON.stringify(d),
+    );
+    if (!live && old.text === step.text && !changedDocs.length) return [];
+    const documents = (live?.documents ?? [])
+      .filter((d) => !previousDocs.has(d.id) || nextDocs.has(d.id))
+      .map((d) => structuredClone(changedDocs.find((x) => x.id === d.id) ?? d));
+    for (const doc of changedDocs)
+      if (!documents.some((d) => d.id === doc.id))
+        documents.push(structuredClone(doc));
+    return [
+      {
+        ...step,
+        text: old.text === step.text && live ? live.text : step.text,
+        done: live?.done ?? false,
+        documents: documents.length ? documents : undefined,
+      },
+    ];
   });
+  const byId = new Map(edited.map((step) => [step.id, step]));
+  const priorOrder = [...prior.keys()].filter((id) => byId.has(id));
+  if (
+    !edited.some((step) => !current.has(step.id)) &&
+    JSON.stringify(priorOrder) === JSON.stringify(edited.map((step) => step.id))
+  )
+    return (existing ?? []).flatMap((step) =>
+      byId.has(step.id)
+        ? [byId.get(step.id)!]
+        : prior.has(step.id)
+          ? []
+          : [step],
+    );
   // A private step on another occurrence is not removed by an unrelated template edit.
   return [
     ...edited,
-    ...(existing ?? []).filter(
-      (s) => !prior.has(s.id) && !edited.some((x) => x.id === s.id),
-    ),
+    ...(existing ?? []).filter((s) => !prior.has(s.id) && !byId.has(s.id)),
   ];
 }
 
@@ -511,14 +520,16 @@ export function editAllTaskRepeat(
   const patch = Object.fromEntries(
     changed.map((k) => [k, structuredClone(edited[k as keyof TaskTemplate])]),
   );
+  const protectedFields = new Set([
+    'timing',
+    'repeatSchedule',
+    'plannedEndTime',
+    'checklist',
+  ]);
   const apply = <T extends TaskTemplate>(value: T, protectTime = false): T => {
     const allowed = Object.fromEntries(
       Object.entries(patch).filter(
-        ([k]) =>
-          !protectTime ||
-          !['timing', 'repeatSchedule', 'plannedEndTime', 'checklist'].includes(
-            k,
-          ),
+        ([k]) => !protectTime || !protectedFields.has(k),
       ),
     );
     const next = { ...value, ...structuredClone(allowed) };
@@ -559,6 +570,13 @@ export function editAllTaskRepeat(
     if (t.repeatSeriesId !== root.id || t.deletedAt !== undefined) return t;
     if (!changed.length && !settingsChanged && t.id !== instance.id) return t;
     const protectedTime = t.completed || protectedIds.has(t.id);
+    if (
+      protectedTime &&
+      t.id !== instance.id &&
+      !settingsChanged &&
+      changed.every((key) => protectedFields.has(key))
+    )
+      return t;
     const next = { ...apply(t, protectedTime) };
     if (t.id === instance.id) {
       if (JSON.stringify(before.checklist) !== JSON.stringify(draft.checklist))

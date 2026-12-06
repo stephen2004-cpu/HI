@@ -157,6 +157,65 @@ test('Calendar priority changes can apply to one occurrence or the whole series'
   expect(after.planner.blocks).toHaveLength(before.planner.blocks.length);
 });
 
+test('Focus checklist asks before sharing changes and keeps progress by occurrence', async ({
+  page,
+}) => {
+  await setup(page);
+  await page.goto('/#Focus');
+  await page.getByLabel('Task đang tập trung').selectOption('breakfast');
+  const step = page.getByLabel('Nội dung bước 1');
+  const scope = page.getByRole('group', { name: 'Phạm vi lưu Checklist' });
+  const original = await raw(page);
+  await step.fill('Bản nháp');
+  await expect(scope).toBeVisible();
+  expect((await raw(page)).tasks).toEqual(original.tasks);
+  await scope.getByRole('button', { name: 'Hủy', exact: true }).click();
+  await expect(step).toHaveValue('Chuẩn bị');
+  await step.fill('Chuẩn bị riêng hôm nay');
+  await scope.getByRole('button', { name: 'Chỉ lần này' }).click();
+  const local = await raw(page);
+  expect(
+    local.tasks.find((task: any) => task.id === 'breakfast').checklist[0].text,
+  ).toBe('Chuẩn bị riêng hôm nay');
+  expect(
+    local.tasks.find((task: any) => task.repeatDate === '2026-11-16')
+      .checklist[0].text,
+  ).toBe('Chuẩn bị');
+  await page.getByLabel('Hoàn thành bước 1').check();
+  await expect(scope).toBeHidden();
+  await step.fill('Chuẩn bị chung');
+  await page.getByRole('button', { name: 'Thêm bước', exact: true }).click();
+  await page.getByLabel('Nội dung bước 2').fill('Dọn dẹp');
+  await scope.getByRole('button', { name: 'Toàn bộ chuỗi lặp' }).click();
+  const shared = await raw(page);
+  expect(shared.planner).toEqual(original.planner);
+  expect(
+    shared.tasks.find((task: any) => task.id === 'breakfast').checklist[0],
+  ).toMatchObject({ text: 'Chuẩn bị chung', done: true });
+  expect(
+    shared.tasks.find((task: any) => task.repeatDate === '2026-11-16')
+      .checklist,
+  ).toMatchObject([
+    { text: 'Chuẩn bị chung', done: false },
+    { text: 'Dọn dẹp', done: false },
+  ]);
+  expect(
+    shared.tasks.find((task: any) => task.repeatDate === '2026-11-15'),
+  ).toEqual(
+    original.tasks.find((task: any) => task.repeatDate === '2026-11-15'),
+  );
+  expect(
+    shared.tasks.find((task: any) => task.repeat).repeat.rules[0].template
+      .checklist,
+  ).toMatchObject([
+    { text: 'Chuẩn bị chung', done: false },
+    { text: 'Dọn dẹp', done: false },
+  ]);
+  await page.reload();
+  await expect(step).toHaveValue('Chuẩn bị chung');
+  await expect(page.getByLabel('Hoàn thành bước 1')).toBeChecked();
+});
+
 test('single and whole-series deletion retain history, cancel linked blocks and stay deleted after reload', async ({
   page,
 }) => {

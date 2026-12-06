@@ -2,6 +2,8 @@
 
 Bấm **Sửa**, đổi màu/tên/ghi chú/nhóm hoặc nội dung khác rồi **Lưu Task**: chọn **Chỉ lần này** hoặc **Toàn bộ chuỗi lặp**. Hủy lựa chọn giữ bản nháp, chưa ghi thay đổi. Chuyển nhóm qua menu hoặc kéo thẻ cũng hỏi phạm vi. Đánh dấu hoàn thành vẫn chỉ áp dụng cho lần đang chọn.
 
+Trong **Focus**, khi đổi nội dung hoặc sắp xếp các bước của Task lặp, lựa chọn phạm vi xuất hiện ngay dưới Checklist. **Chỉ lần này** lưu cho ngày đang mở, **Toàn bộ chuỗi lặp** cập nhật mẫu và các lần chưa hoàn thành chưa có lịch sử Focus, còn **Hủy** bỏ bản nháp. Tiến độ đánh dấu của mỗi lần được giữ riêng.
+
 Ví dụ: “Ăn sáng” lặp T2–CN. Đổi hồng sang xanh và chọn toàn bộ → các lần hiện có và các lần sinh sau dùng màu xanh. Ghi chú riêng không vừa sửa, completion, Actual Output và tiến độ Checklist của từng ngày vẫn giữ. Chỉ các trường thực sự thay đổi kể từ lúc mở biểu mẫu được áp dụng chung. Checklist/tài liệu sửa trong biểu mẫu Task lặp là bản nháp đến khi chọn phạm vi và lưu. Không nhân bản file nhị phân. Các lần hoàn thành hoặc có Focus giữ Checklist và thời gian đã ghi; lịch chỉnh tay không bị ghi đè.
 
 **Các lần tương lai** vẫn giữ cách dùng trước: chọn rõ phạm vi trong biểu mẫu để tạo phiên bản quy tắc mới, giữ hôm nay/quá khứ, lần hoàn thành, có Focus hoặc đã chỉnh riêng. Sửa toàn bộ không biến mọi lần bình thường thành một lần chỉnh riêng; chúng vẫn có thể nhận chỉnh sửa tương lai sau này.

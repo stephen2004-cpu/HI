@@ -35,6 +35,80 @@ const local = (p: Page, user: string) =>
       ).tasks,
     user,
   );
+
+test('sharing a checklist from Focus syncs matching occurrences to the other device', async ({
+  browser,
+}) => {
+  const api = createClient(cfg.url, cfg.key, {
+    auth: { persistSession: false, autoRefreshToken: false },
+  });
+  const email = `series-checklist-${randomUUID()}@example.com`;
+  const password = `Lbd-${randomUUID()}!`;
+  const signup = await api.auth.signUp({ email, password });
+  expect(signup.error).toBeNull();
+  const user = signup.data.user!.id;
+  const { workspace, instance, root } = seriesFixture(true);
+  expect(
+    (
+      await api.rpc('lbd_commit_workspace', {
+        expected_revision: 0,
+        payload: workspace,
+      })
+    ).error,
+  ).toBeNull();
+  const desktop = await browser.newContext();
+  const phone = await browser.newContext({
+    viewport: { width: 390, height: 844 },
+    isMobile: true,
+    hasTouch: true,
+  });
+  try {
+    const p = await desktop.newPage();
+    const q = await phone.newPage();
+    await login(p, email, password);
+    await login(q, email, password);
+    await p
+      .getByRole('navigation')
+      .getByRole('button', { name: 'Focus', exact: true })
+      .click();
+    await p.getByLabel('Task đang tập trung').selectOption(instance.id);
+    const before = await local(p, user);
+    await p
+      .getByLabel('Nội dung bước 1')
+      .fill('Chuẩn bị chung trên cả hai máy');
+    expect(await local(p, user)).toEqual(before);
+    await p
+      .getByRole('group', { name: 'Phạm vi lưu Checklist' })
+      .getByRole('button', { name: 'Toàn bộ chuỗi lặp' })
+      .click();
+    const another = workspace.tasks.tasks.find(
+      (t) => t.repeatSeriesId === root.id && t.repeatDate === '2026-11-16',
+    )!;
+    await expect
+      .poll(
+        async () =>
+          (await local(q, user)).find(
+            (t: { id: string }) => t.id === another.id,
+          )?.checklist[0],
+        { timeout: 15000 },
+      )
+      .toMatchObject({ text: 'Chuẩn bị chung trên cả hai máy', done: false });
+    await q.reload();
+    await q
+      .getByRole('navigation')
+      .getByRole('button', { name: 'Focus', exact: true })
+      .click();
+    await q.getByLabel('Task đang tập trung').selectOption(another.id);
+    await expect(q.getByLabel('Nội dung bước 1')).toHaveValue(
+      'Chuẩn bị chung trên cả hai máy',
+    );
+  } finally {
+    await desktop.close();
+    await phone.close();
+    await api.auth.signOut();
+  }
+});
+
 test('desktop/mobile deletion preserves a same-title series and surviving dates across offline and stale writes', async ({
   browser,
 }) => {
