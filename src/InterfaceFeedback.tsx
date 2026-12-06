@@ -163,17 +163,40 @@ export default function InterfaceFeedback() {
         cell.hasAttribute('disabled')
       )
         return;
+      const streak = cell
+        .closest('tr')
+        ?.querySelector<HTMLElement>('.habit-streak');
+      const before = Number(streak?.dataset.streak);
       nextFrame(() => {
-        if (cell.classList.contains('done'))
-          animate(
-            cell.querySelector('svg'),
-            [
-              { transform: 'scale(.6)', opacity: 0.3 },
-              { transform: 'scale(1.12)', opacity: 1, offset: 0.7 },
-              { transform: 'scale(1)', opacity: 1 },
-            ],
-            200,
-          );
+        if (!cell.classList.contains('done')) return;
+        animate(
+          cell.querySelector('svg'),
+          [
+            { transform: 'scale(.6)', opacity: 0.3 },
+            { transform: 'scale(1.12)', opacity: 1, offset: 0.7 },
+            { transform: 'scale(1)', opacity: 1 },
+          ],
+          200,
+        );
+        if (!streak || !(Number(streak.dataset.streak) > before)) return;
+        animate(
+          streak.querySelector('[data-head]'),
+          [
+            { scale: '0.8' },
+            { scale: '1.2', boxShadow: '0 0 12px #ffc04d', offset: 0.38 },
+            { scale: '1' },
+          ],
+          520,
+        );
+        animate(
+          streak.querySelector('.habit-streak-rays'),
+          [
+            { opacity: 0, transform: 'translateY(3px) scale(.65)' },
+            { opacity: 1, transform: 'translateY(0) scale(1)', offset: 0.32 },
+            { opacity: 0, transform: 'translateY(-3px) scale(1.15)' },
+          ],
+          620,
+        );
       });
     };
     const clearDestination = () => {

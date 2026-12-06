@@ -44,6 +44,7 @@ const blank: Omit<Habit, 'id' | 'logs'> = {
   archived: false,
 };
 const weekday = ['CN', 'T2', 'T3', 'T4', 'T5', 'T6', 'T7'];
+const streakSlots = 7;
 export default function HabitTracker({
   connect,
 }: {
@@ -717,6 +718,7 @@ export default function HabitTracker({
               )
               .map((h) => {
                 const p = habitProgress(h, date);
+                const filled = Math.min(p.streak, streakSlots);
                 return (
                   <tr key={h.id} data-editing={editing === h.id || undefined}>
                     <th>
@@ -725,6 +727,34 @@ export default function HabitTracker({
                         {h.category}
                         {h.archived ? ' · Đã lưu trữ' : ''}
                       </small>
+                      <div
+                        className="habit-streak"
+                        role="status"
+                        aria-label={`Chuỗi thói quen ${h.name}`}
+                        title="Số lần hoàn thành liên tiếp theo lịch"
+                        data-streak={p.streak}
+                      >
+                        <span className="habit-streak-nodes" aria-hidden="true">
+                          {Array.from({ length: streakSlots }, (_, i) => (
+                            <span
+                              key={i}
+                              className="habit-streak-node"
+                              data-filled={i < filled || undefined}
+                              data-head={i === filled - 1 || undefined}
+                            >
+                              {i < filled && (
+                                <Check size={10} strokeWidth={3} />
+                              )}
+                              {i === filled - 1 && (
+                                <span className="habit-streak-rays" />
+                              )}
+                            </span>
+                          ))}
+                        </span>
+                        <small className="habit-streak-count">
+                          {p.streak} lần liên tiếp
+                        </small>
+                      </div>
                       <button
                         className="habit-edit"
                         aria-label={`Sửa thói quen ${h.name}`}
@@ -803,7 +833,6 @@ export default function HabitTracker({
                         {p.monthDone}/{p.monthScheduled} ngày lên lịch trong
                         tháng
                       </small>
-                      <small>Chuỗi: {p.streak} lần theo lịch</small>
                     </td>
                   </tr>
                 );

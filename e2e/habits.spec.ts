@@ -2,6 +2,81 @@ import { test, expect } from '@playwright/test';
 test.beforeEach(async ({ page }) => {
   await page.clock.setSystemTime(new Date(2026, 9, 26, 8));
 });
+test('habit streak links completed occurrences and flashes only when the saved chain grows', async ({
+  page,
+}) => {
+  await page.addInitScript(() => {
+    const animate = Element.prototype.animate;
+    Element.prototype.animate = function (keyframes, options) {
+      if (this.classList.contains('habit-streak-rays')) {
+        const { dataset } = document.documentElement;
+        dataset.streakFlashes = String(
+          Number(dataset.streakFlashes ?? '0') + 1,
+        );
+      }
+      return animate.call(this, keyframes, options);
+    };
+  });
+  await page.goto('/#Thói%20quen');
+  await page.evaluate(() => {
+    localStorage.setItem(
+      'lbd-focus-v2-habits',
+      JSON.stringify({
+        version: 1,
+        habits: [
+          {
+            id: 'reading',
+            name: 'Đọc sách',
+            category: 'Cá nhân',
+            days: [1, 3, 5],
+            weeklyTarget: 3,
+            minutes: 20,
+            archived: false,
+            logs: {
+              '2026-10-14': 'done',
+              '2026-10-16': 'done',
+              '2026-10-19': 'done',
+              '2026-10-21': 'rest',
+              '2026-10-23': 'done',
+            },
+          },
+        ],
+      }),
+    );
+  });
+  await page.reload();
+  const streak = page.getByRole('status', { name: 'Chuỗi thói quen Đọc sách' });
+  const cells = streak.locator('.habit-streak-node');
+  const today = (status: string) =>
+    page.getByRole('button', {
+      name: `Đọc sách 2026-10-26: ${status}`,
+      exact: true,
+    });
+  await expect(streak).toHaveText('4 lần liên tiếp');
+  await expect(cells).toHaveCount(7);
+  await expect(streak.locator('[data-filled]')).toHaveCount(4);
+
+  await today('Chưa nhập').click();
+  await expect(streak).toHaveText('5 lần liên tiếp');
+  await expect(cells.nth(4)).toHaveAttribute('data-head', 'true');
+  await expect(streak.locator('[data-filled]')).toHaveCount(5);
+  await expect(page.locator('html')).toHaveAttribute(
+    'data-streak-flashes',
+    '1',
+  );
+
+  await page.reload();
+  await expect(streak).toHaveText('5 lần liên tiếp');
+  await expect(page.locator('html')).not.toHaveAttribute('data-streak-flashes');
+  await today('Đã làm').click();
+  await expect(streak).toHaveText('4 lần liên tiếp');
+  await today('Tạm nghỉ').click();
+
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await today('Chưa nhập').click();
+  await expect(streak).toHaveText('5 lần liên tiếp');
+  await expect(page.locator('html')).not.toHaveAttribute('data-streak-flashes');
+});
 test('habits weekly/monthly logs, edit, archive and restoration remain separate from tasks', async ({
   page,
 }) => {
