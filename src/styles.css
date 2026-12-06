@@ -1621,13 +1621,19 @@ footer p {
 .time-block {
   position: absolute;
   border-radius: 5px;
-  padding: 4px 5px 10px;
   color: #131314;
   overflow: hidden;
   cursor: pointer;
   font-size: 11px;
   min-height: 15px;
   box-shadow: inset 0 0 0 1px #0003;
+}
+.time-block-body {
+  position: absolute;
+  inset: 0;
+  padding: 4px 5px 10px;
+  overflow: hidden;
+  border-radius: inherit;
 }
 .time-block strong,
 .time-block small {

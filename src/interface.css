@@ -943,6 +943,20 @@ footer {
   background-color: #073d29;
   color: #fff2d7;
 }
+.time-block.task-completed {
+  overflow: visible;
+}
+.time-block.task-completed .time-block-body {
+  padding-top: 16px;
+}
+.time-block.task-completed:not(.compact-block) .edit-block {
+  position: absolute;
+  top: 2px;
+  right: 4px;
+}
+.time-block.compact-block.task-completed .time-block-body {
+  padding-top: 7px;
+}
 .block-progress-outline,
 .block-completion-effect,
 .block-completion-sweep {
@@ -983,6 +997,9 @@ footer {
 .time-block .block-progress-status {
   padding-right: 18px;
 }
+.time-block.task-completed:not(.compact-block) .block-progress-status {
+  padding-right: 0;
+}
 .block-completed-label,
 .block-step-progress {
   padding: 1px 5px;
@@ -991,6 +1008,11 @@ footer {
   font-weight: 700;
   line-height: 1.25;
   white-space: nowrap;
+}
+.time-block .block-completed-label {
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 .block-step-progress {
   background: #101811d9;
@@ -1023,6 +1045,8 @@ footer {
 }
 .block-completion-effect {
   z-index: 1;
+  overflow: hidden;
+  border-radius: inherit;
   animation: block-gold-pulse 800ms ease-out both;
 }
 .block-completion-sweep {
@@ -1034,39 +1058,94 @@ footer {
   );
   animation: block-gold-sweep 680ms ease-out both;
 }
-.block-completion-check {
+.block-completion-badge {
+  --badge-size: 24px;
   position: absolute;
-  top: 4px;
+  z-index: 2;
+  top: 2px;
   left: 50%;
+  width: var(--badge-size);
+  height: var(--badge-size);
+  transform: translate(-50%, -50%);
+  pointer-events: none;
+}
+.tall-block .block-completion-badge {
+  --badge-size: 30px;
+}
+.compact-block .block-completion-badge {
+  --badge-size: 14px;
+  top: 0;
+}
+.block-completion-check {
   display: grid;
   place-items: center;
-  width: 24px;
-  height: 24px;
+  width: 100%;
+  height: 100%;
   border: 2px solid #fff0ad;
   border-radius: 50%;
-  background: #54401b;
+  background: radial-gradient(circle, #73531e, #3b2b13 80%);
   color: #fff9d4;
-  box-shadow: 0 0 10px #ffc04d;
-  animation: block-check-pop 800ms ease-out both;
+  box-shadow:
+    0 0 8px #ffc04d,
+    inset 0 0 4px #ffc04da3;
 }
-.block-completion-check::before,
-.block-completion-check::after {
+.block-completion-check svg {
+  width: 68%;
+  height: 68%;
+}
+.block-completion-percent {
+  position: absolute;
+  bottom: calc(100% + 3px);
+  left: 50%;
+  transform: translateX(-50%);
+  color: #fff2d7;
+  font-size: 15px;
+  font-weight: 800;
+  line-height: 1;
+  text-shadow: 0 1px 4px #11130f;
+}
+.block-completion-rays {
+  position: absolute;
+  bottom: calc(50% + 5px);
+  width: 16px;
+  height: 13px;
+  opacity: 0.85;
+}
+.block-completion-rays.left {
+  right: calc(100% + 8px);
+  transform: scaleX(-1);
+}
+.block-completion-rays.right {
+  left: calc(100% + 8px);
+}
+.block-completion-rays::before,
+.block-completion-rays::after {
   content: '';
   position: absolute;
-  top: 4px;
-  width: 7px;
+  width: 9px;
   height: 2px;
   border-radius: 2px;
   background: #fff0ad;
   box-shadow: 0 0 5px #ffc04d;
 }
-.block-completion-check::before {
-  left: -12px;
-  transform: rotate(28deg);
+.block-completion-rays::before {
+  top: 2px;
+  left: 0;
+  transform: rotate(-58deg);
 }
-.block-completion-check::after {
-  right: -12px;
-  transform: rotate(-28deg);
+.block-completion-rays::after {
+  bottom: 1px;
+  right: 0;
+  transform: rotate(-29deg);
+}
+.compact-block :is(.block-completion-percent, .block-completion-rays) {
+  display: none;
+}
+.block-completion-badge.is-celebrating .block-completion-check {
+  animation: block-check-pop 800ms ease-out;
+}
+.block-completion-badge.is-celebrating .block-completion-rays {
+  animation: block-ray-burst 800ms ease-out;
 }
 @keyframes block-gold-pulse {
   0%,
@@ -1087,20 +1166,31 @@ footer {
 }
 @keyframes block-check-pop {
   0% {
-    opacity: 0;
-    transform: translateX(-50%) scale(0.45);
+    scale: 0.65;
+  }
+  30% {
+    scale: 1.24;
+    box-shadow:
+      0 0 18px #ffc04d,
+      inset 0 0 8px #ffc04d;
+  }
+  100% {
+    scale: 1;
+  }
+}
+@keyframes block-ray-burst {
+  0% {
+    opacity: 0.35;
+    scale: 0.45;
   }
   30% {
     opacity: 1;
-    transform: translateX(-50%) scale(1.12);
-  }
-  65% {
-    opacity: 1;
-    transform: translateX(-50%) scale(1);
+    scale: 1.45;
+    filter: drop-shadow(0 0 3px #ffc04d);
   }
   100% {
-    opacity: 0;
-    transform: translateX(-50%) scale(0.85);
+    opacity: 0.85;
+    scale: 1;
   }
 }
 @media (prefers-reduced-motion: reduce) {
@@ -1109,6 +1199,10 @@ footer {
   }
   .block-completion-effect {
     display: none;
+  }
+  .block-completion-badge.is-celebrating
+    :is(.block-completion-check, .block-completion-rays) {
+    animation: none;
   }
 }
 .app-shell .header {

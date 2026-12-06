@@ -23,7 +23,9 @@ import useCalendarWeekScroll, {
 } from '../useCalendarWeekScroll';
 import TaskScopeChoice from './TaskScopeChoice';
 import ModalMotion from './ModalMotion';
-import TimeBlockProgress from './TimeBlockProgress';
+import TimeBlockProgress, {
+  TimeBlockProgressStatus,
+} from './TimeBlockProgress';
 import { checklistProgress } from '../checklist';
 import {
   addDays,
@@ -81,13 +83,14 @@ export default function Calendar({
   const [completion, setCompletion] = useState('all');
   const tasksById = new Map(tasks.map((task) => [task.id, task]));
   const isCompleted = (taskId: string) => !!tasksById.get(taskId)?.completed;
-  const progressIndicator = (taskId: string) => {
+  const progressIndicator = (taskId: string, showBadge: boolean) => {
     const task = tasksById.get(taskId);
     return task && (task.checklist?.length || task.completed) ? (
       <TimeBlockProgress
         task={task}
         pending={pendingCompletions.includes(task.id)}
         acknowledge={acknowledgeCompletion}
+        showBadge={showBadge}
       />
     ) : null;
   };
@@ -464,7 +467,8 @@ export default function Calendar({
                         focusTask(b.taskId, b.id);
                       }}
                     >
-                      {progressIndicator(b.taskId)}
+                      {progressIndicator(b.taskId, false)}
+                      <TimeBlockProgressStatus task={tasksById.get(b.taskId)} />
                       {tasksById.get(b.taskId)?.title || b.title} ·{' '}
                       {new Date(b.start).toLocaleTimeString('vi-VN', {
                         hour: '2-digit',
@@ -609,44 +613,49 @@ export default function Calendar({
                           }
                         }}
                       >
-                        <button
-                          className="edit-block"
-                          aria-label={`Sửa lịch ${b.title}`}
-                          onClick={(e) => {
-                            e.stopPropagation();
-                            setDraft({ ...b });
-                            setError('');
-                          }}
-                        >
-                          ✎
-                        </button>
-                        {progressIndicator(b.taskId)}
-                        <span
-                          className="priority-tag"
-                          style={{
-                            background: groups.find(
+                        {progressIndicator(b.taskId, true)}
+                        <div className="time-block-body">
+                          <button
+                            className="edit-block"
+                            aria-label={`Sửa lịch ${b.title}`}
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              setDraft({ ...b });
+                              setError('');
+                            }}
+                          >
+                            ✎
+                          </button>
+                          <TimeBlockProgressStatus
+                            task={tasksById.get(b.taskId)}
+                          />
+                          <span
+                            className="priority-tag"
+                            style={{
+                              background: groups.find(
+                                (g) => g.id === tasksById.get(b.taskId)?.group,
+                              )?.color,
+                            }}
+                          >
+                            {groups.find(
                               (g) => g.id === tasksById.get(b.taskId)?.group,
-                            )?.color,
-                          }}
-                        >
-                          {groups.find(
-                            (g) => g.id === tasksById.get(b.taskId)?.group,
-                          )?.name || 'Task đã xóa'}
-                        </span>
-                        <strong>
-                          {tasksById.get(b.taskId)?.title || b.title}
-                        </strong>
-                        <small>
-                          {new Date(b.start).toLocaleTimeString('vi-VN', {
-                            hour: '2-digit',
-                            minute: '2-digit',
-                          })}{' '}
-                          –{' '}
-                          {new Date(b.end).toLocaleTimeString('vi-VN', {
-                            hour: '2-digit',
-                            minute: '2-digit',
-                          })}
-                        </small>
+                            )?.name || 'Task đã xóa'}
+                          </span>
+                          <strong>
+                            {tasksById.get(b.taskId)?.title || b.title}
+                          </strong>
+                          <small>
+                            {new Date(b.start).toLocaleTimeString('vi-VN', {
+                              hour: '2-digit',
+                              minute: '2-digit',
+                            })}{' '}
+                            –{' '}
+                            {new Date(b.end).toLocaleTimeString('vi-VN', {
+                              hour: '2-digit',
+                              minute: '2-digit',
+                            })}
+                          </small>
+                        </div>
                         <button
                           className="resize-handle"
                           aria-label={`Đổi thời lượng ${b.title}`}

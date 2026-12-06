@@ -37,6 +37,8 @@ test('checklist fills the Time Block outline, celebrates once and reopens only t
     document.addEventListener('animationstart', (event) => {
       if (event.animationName === 'block-check-pop')
         document.documentElement.dataset.celebrated = 'true';
+      if (event.animationName === 'block-ray-burst')
+        document.documentElement.dataset.raysAnimated = 'true';
     });
   });
   await page.goto('/#Lịch');
@@ -55,6 +57,7 @@ test('checklist fills the Time Block outline, celebrates once and reopens only t
   const outline = block.locator('.block-progress-outline');
   const fill = block.locator('.block-progress-fill');
   const effects = page.locator('.time-block .block-completion-effect');
+  const badge = block.locator('.block-completion-badge');
   await expect(outline).toHaveAttribute('data-progress', '0');
 
   await block.click();
@@ -78,18 +81,39 @@ test('checklist fills the Time Block outline, celebrates once and reopens only t
   }
   await block.scrollIntoViewIfNeeded();
   await expect(page.locator('html')).toHaveAttribute('data-celebrated', 'true');
+  await expect(page.locator('html')).toHaveAttribute(
+    'data-rays-animated',
+    'true',
+  );
   await expect(effects).toHaveCount(0);
   await expect(block).toHaveCSS('background-color', 'rgb(7, 61, 41)');
   await expect(block.getByText('Đã hoàn thành')).toBeVisible();
+  await expect(badge.getByText('100%', { exact: true })).toBeVisible();
+  const cardBounds = (await block.boundingBox())!;
+  const badgeBounds = (await badge.boundingBox())!;
+  expect(badgeBounds.x + badgeBounds.width / 2).toBeCloseTo(
+    cardBounds.x + cardBounds.width / 2,
+    0,
+  );
+  expect(badgeBounds.y).toBeLessThan(cardBounds.y);
+  expect(badgeBounds.y + badgeBounds.height).toBeGreaterThan(cardBounds.y);
 
   await page.reload();
   await block.scrollIntoViewIfNeeded();
   await expect(outline).toHaveAttribute('data-progress', '100');
+  await expect(badge.locator('.block-completion-check')).toBeVisible();
+  await expect(badge.locator('.block-completion-rays')).toHaveCount(2);
   await expect(effects).toHaveCount(0);
   await expect(page.locator('html')).not.toHaveAttribute(
     'data-celebrated',
     'true',
   );
+  await block
+    .getByRole('button', { name: 'Sửa lịch Ăn sáng', exact: true })
+    .click();
+  const editor = page.getByRole('dialog');
+  await expect(editor).toBeVisible();
+  await editor.getByRole('button', { name: 'Đóng', exact: true }).click();
   await page.getByLabel('Chế độ lịch').selectOption('month');
   await expect(
     page
@@ -107,6 +131,7 @@ test('checklist fills the Time Block outline, celebrates once and reopens only t
   await step(4).uncheck();
   await calendar.click();
   await expect(outline).toHaveAttribute('data-progress', '75');
+  await expect(badge).toHaveCount(0);
   await expect(block).toHaveCSS('background-color', 'rgb(248, 113, 113)');
   const saved = await page.evaluate(
     () => JSON.parse(localStorage.getItem('lbd-focus-v2-tasks')!).tasks,

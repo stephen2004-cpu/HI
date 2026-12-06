@@ -7,10 +7,12 @@ export default function TimeBlockProgress({
   task,
   pending,
   acknowledge,
+  showBadge,
 }: {
   task: Task;
   pending: boolean;
   acknowledge: (taskId: string) => void;
+  showBadge: boolean;
 }) {
   const { done, total } = checklistProgress(task.checklist);
   const percent = task.completed ? 100 : (done / Math.max(1, total)) * 100;
@@ -78,26 +80,43 @@ export default function TimeBlockProgress({
           className="block-progress-fill"
         />
       </svg>
-      <span className="block-progress-status">
-        {task.completed && (
-          <span className="block-completed-label">
-            <span aria-hidden="true">✓</span> Đã hoàn thành
-          </span>
-        )}
-        {total > 0 && (
-          <span className="block-step-progress">
-            {done}/{total} bước
-          </span>
-        )}
-      </span>
-      {celebrating && task.completed && (
-        <span className="block-completion-effect" aria-hidden="true">
-          <span className="block-completion-sweep" />
+      {showBadge && task.completed && (
+        <span
+          className={`block-completion-badge${celebrating ? ' is-celebrating' : ''}`}
+          aria-hidden="true"
+        >
+          <span className="block-completion-percent">100%</span>
+          <span className="block-completion-rays left" />
+          <span className="block-completion-rays right" />
           <span className="block-completion-check">
-            <Check size={15} strokeWidth={3} />
+            <Check strokeWidth={3} />
           </span>
         </span>
       )}
+      {celebrating && task.completed && (
+        <span className="block-completion-effect" aria-hidden="true">
+          <span className="block-completion-sweep" />
+        </span>
+      )}
     </>
+  );
+}
+
+export function TimeBlockProgressStatus({ task }: { task?: Task }) {
+  const { done, total } = checklistProgress(task?.checklist);
+  if (!total && !task?.completed) return null;
+  return (
+    <span className="block-progress-status">
+      {task?.completed && (
+        <span className="block-completed-label">
+          <span aria-hidden="true">✓</span> Đã hoàn thành
+        </span>
+      )}
+      {total > 0 && (
+        <span className="block-step-progress">
+          {done}/{total} bước
+        </span>
+      )}
+    </span>
   );
 }
