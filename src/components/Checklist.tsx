@@ -16,8 +16,9 @@ import {
   sortableKeyboardCoordinates,
 } from '@dnd-kit/sortable';
 import { CSS } from '@dnd-kit/utilities';
-import type { Task } from '../tasks';
+import { checklistEdit, type Task } from '../tasks';
 import {
+  checklistProgress,
   reorderChecklist,
   type ChecklistStep,
   type StepDocument,
@@ -125,8 +126,9 @@ export default function Checklist({
   change: (patch: Partial<Task>, persist?: boolean) => boolean | void;
 }) {
   const steps = task.checklist ?? [];
-  const latest = useRef({ steps, change });
-  latest.current = { steps, change };
+  const { done, total } = checklistProgress(steps);
+  const latest = useRef({ steps, change, task });
+  latest.current = { steps, change, task };
   const [error, setError] = useState('');
   const [moveNotice, setMoveNotice] = useState('');
   const [reduced, setReduced] = useState(
@@ -149,7 +151,11 @@ export default function Checklist({
     }),
   );
   const save = (next: ChecklistStep[], persist = false) => {
-    const ok = latest.current.change({ checklist: next }, persist) !== false;
+    const ok =
+      latest.current.change(
+        checklistEdit(latest.current.task, next),
+        persist,
+      ) !== false;
     setError(
       ok
         ? ''
@@ -180,12 +186,12 @@ export default function Checklist({
       </legend>
       <div className="checklist-progress">
         <span>
-          {steps.filter((s) => s.done).length}/{steps.length} hoàn thành
+          {done}/{total} hoàn thành
         </span>
         <progress
           aria-label="Tiến độ checklist"
-          value={steps.filter((s) => s.done).length}
-          max={steps.length || 1}
+          value={done}
+          max={total || 1}
         />
       </div>
       <DndContext

@@ -1,5 +1,9 @@
 import * as workspaceStorage from './workspaceStorage';
-import { validStepDocument, type ChecklistStep } from './checklist';
+import {
+  checklistProgress,
+  validStepDocument,
+  type ChecklistStep,
+} from './checklist';
 import {
   editAllTaskRepeat,
   repeatSettings,
@@ -60,7 +64,32 @@ export type Task = {
   /** Legacy value retained for existing workspace data. Display colors come from the group. */
   color: string;
   completed: boolean;
+  completedByChecklist?: true;
 };
+export function checklistEdit(
+  task: Pick<Task, 'checklist' | 'completed' | 'completedByChecklist'>,
+  checklist: ChecklistStep[],
+): Partial<Task> {
+  const { done, total } = checklistProgress(checklist);
+  const finished = total > 0 && done === total;
+  const before = checklistProgress(task.checklist);
+  const wasFinished = before.total > 0 && before.done === before.total;
+  if (finished && !task.completed && !wasFinished)
+    return {
+      checklist,
+      completed: true,
+      status: 'done',
+      completedByChecklist: true,
+    };
+  if (!finished && task.completedByChecklist)
+    return {
+      checklist,
+      completed: false,
+      status: 'doing',
+      completedByChecklist: undefined,
+    };
+  return { checklist };
+}
 export const TASK_KEY = 'lbd-focus-v2-tasks';
 export function validTask(t: unknown): t is Task {
   if (!t || typeof t !== 'object') return false;
@@ -95,6 +124,7 @@ export function validTask(t: unknown): t is Task {
     groups.some((g) => g.id === x.group) &&
     (x.color === '' || /^#[0-9a-f]{6}$/i.test(x.color)) &&
     typeof x.completed === 'boolean' &&
+    (x.completedByChecklist === undefined || x.completedByChecklist === true) &&
     (x.expectedOutput === undefined || typeof x.expectedOutput === 'string') &&
     (x.actualOutput === undefined || typeof x.actualOutput === 'string') &&
     (x.plannedStart === undefined || typeof x.plannedStart === 'string') &&

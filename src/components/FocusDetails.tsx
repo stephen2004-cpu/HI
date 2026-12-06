@@ -193,6 +193,7 @@ export default function FocusDetails({
             onClick={() =>
               change({
                 completed: !task.completed,
+                completedByChecklist: undefined,
                 status: task.completed ? 'doing' : 'done',
               })
             }

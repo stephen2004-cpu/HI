@@ -1,4 +1,41 @@
-import { useEffect, useLayoutEffect, useRef, type RefObject } from 'react';
+import {
+  useCallback,
+  useEffect,
+  useLayoutEffect,
+  useRef,
+  useState,
+  type RefObject,
+} from 'react';
+import type { Task } from './tasks';
+
+export function useCalendarCelebrations(tasks: Task[]) {
+  const previous = useRef(tasks);
+  const [pendingCompletions, setPendingCompletions] = useState<string[]>([]);
+  useEffect(() => {
+    const before = new Map(
+      previous.current.map((task) => [task.id, task.completed]),
+    );
+    previous.current = tasks;
+    const completed = new Set(
+      tasks.filter((task) => task.completed).map((task) => task.id),
+    );
+    const newCompletions = [...completed].filter(
+      (id) => before.get(id) === false,
+    );
+    setPendingCompletions((pending) => {
+      const remaining = pending.filter((id) => completed.has(id));
+      return !newCompletions.length && remaining.length === pending.length
+        ? pending
+        : [...remaining, ...newCompletions];
+    });
+  }, [tasks]);
+  const acknowledgeCompletion = useCallback(
+    (taskId: string) =>
+      setPendingCompletions((pending) => pending.filter((id) => id !== taskId)),
+    [],
+  );
+  return { pendingCompletions, acknowledgeCompletion };
+}
 
 export function usePageMotion(
   main: RefObject<HTMLElement | null>,

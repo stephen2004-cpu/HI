@@ -23,6 +23,8 @@ import useCalendarWeekScroll, {
 } from '../useCalendarWeekScroll';
 import TaskScopeChoice from './TaskScopeChoice';
 import ModalMotion from './ModalMotion';
+import TimeBlockProgress from './TimeBlockProgress';
+import { checklistProgress } from '../checklist';
 import {
   addDays,
   blockColor,
@@ -35,6 +37,8 @@ import {
 } from '../planner';
 type Props = {
   tasks: Task[];
+  pendingCompletions: string[];
+  acknowledgeCompletion: (taskId: string) => void;
   createTask?: (start: number, end: number) => void;
   initialDate?: string;
   scheduleRequest?: { taskId: string; date: string; token: number };
@@ -58,6 +62,8 @@ const blockColors = [
 ];
 export default function Calendar({
   tasks,
+  pendingCompletions,
+  acknowledgeCompletion,
   createTask,
   initialDate,
   scheduleRequest,
@@ -73,12 +79,28 @@ export default function Calendar({
   const scroll = useRef<HTMLDivElement>(null);
   const scrollTop = useRef<number | null>(null);
   const [completion, setCompletion] = useState('all');
-  const isCompleted = (taskId: string) =>
-    !!tasks.find((t) => t.id === taskId)?.completed;
-  const completedLabel = (taskId: string) =>
-    isCompleted(taskId) ? (
-      <span className="block-completed-label">✓ Đã hoàn thành</span>
+  const tasksById = new Map(tasks.map((task) => [task.id, task]));
+  const isCompleted = (taskId: string) => !!tasksById.get(taskId)?.completed;
+  const progressIndicator = (taskId: string) => {
+    const task = tasksById.get(taskId);
+    return task && (task.checklist?.length || task.completed) ? (
+      <TimeBlockProgress
+        task={task}
+        pending={pendingCompletions.includes(task.id)}
+        acknowledge={acknowledgeCompletion}
+      />
     ) : null;
+  };
+  const progressDescription = (taskId: string) => {
+    const task = tasksById.get(taskId);
+    const { done, total } = checklistProgress(task?.checklist);
+    return [
+      task?.completed && 'Đã hoàn thành',
+      total > 0 && `${done}/${total} bước`,
+    ]
+      .filter(Boolean)
+      .join(' · ');
+  };
   const [view, setView] = useState<'day' | 'week' | 'month'>('week');
   const [date, setDate] = useState(
     dayStart(initialDate ? new Date(`${initialDate}T12:00:00`) : new Date()),
@@ -433,17 +455,17 @@ export default function Calendar({
                       key={b.id}
                       style={{
                         borderLeftColor: blockColor(b, tasks),
-                        backgroundColor: b.displayColor
-                          ? `color-mix(in srgb, ${b.displayColor} 24%, var(--raised))`
-                          : undefined,
+                        backgroundColor:
+                          b.displayColor && !isCompleted(b.taskId)
+                            ? `color-mix(in srgb, ${b.displayColor} 24%, var(--raised))`
+                            : undefined,
                       }}
                       onClick={() => {
                         focusTask(b.taskId, b.id);
                       }}
                     >
-                      {completedLabel(b.taskId)}
-                      {tasks.find((t) => t.id === b.taskId)?.title ||
-                        b.title} ·{' '}
+                      {progressIndicator(b.taskId)}
+                      {tasksById.get(b.taskId)?.title || b.title} ·{' '}
                       {new Date(b.start).toLocaleTimeString('vi-VN', {
                         hour: '2-digit',
                         minute: '2-digit',
@@ -552,15 +574,26 @@ export default function Calendar({
                         key={b.id}
                         role="button"
                         tabIndex={0}
-                        aria-label={`Time Block ${tasks.find((t) => t.id === b.taskId)?.title || b.title}`}
-                        title={`${isCompleted(b.taskId) ? '✓ Đã hoàn thành · ' : ''}${tasks.find((t) => t.id === b.taskId)?.title || b.title} · ${new Date(b.start).toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit' })} – ${new Date(b.end).toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit' })}`}
-                        className={`time-block ${isCompleted(b.taskId) ? 'task-completed' : ''}`}
+                        aria-label={`Time Block ${tasksById.get(b.taskId)?.title || b.title}`}
+                        aria-description={
+                          progressDescription(b.taskId) || undefined
+                        }
+                        title={[
+                          progressDescription(b.taskId),
+                          tasksById.get(b.taskId)?.title || b.title,
+                          `${new Date(b.start).toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit' })} – ${new Date(b.end).toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit' })}`,
+                        ]
+                          .filter(Boolean)
+                          .join(' · ')}
+                        className={`time-block${isCompleted(b.taskId) ? ' task-completed' : ''}${tasksById.get(b.taskId)?.checklist?.length ? ' has-checklist' : ''}${height < 52 ? ' compact-block' : ''}${height >= 72 ? ' tall-block' : ''}`}
                         style={{
                           top,
                           height,
                           width: `calc(${100 / lanes}% - 4px)`,
                           left: `calc(${(lane * 100) / lanes}% + 2px)`,
-                          background: blockColor(b, tasks),
+                          backgroundColor: isCompleted(b.taskId)
+                            ? undefined
+                            : blockColor(b, tasks),
                         }}
                         draggable={!locked && !resizing}
                         onDragStart={(e) =>
@@ -587,26 +620,21 @@ export default function Calendar({
                         >
                           ✎
                         </button>
-                        {completedLabel(b.taskId)}
+                        {progressIndicator(b.taskId)}
                         <span
                           className="priority-tag"
                           style={{
                             background: groups.find(
-                              (g) =>
-                                g.id ===
-                                tasks.find((t) => t.id === b.taskId)?.group,
+                              (g) => g.id === tasksById.get(b.taskId)?.group,
                             )?.color,
                           }}
                         >
                           {groups.find(
-                            (g) =>
-                              g.id ===
-                              tasks.find((t) => t.id === b.taskId)?.group,
+                            (g) => g.id === tasksById.get(b.taskId)?.group,
                           )?.name || 'Task đã xóa'}
                         </span>
                         <strong>
-                          {tasks.find((t) => t.id === b.taskId)?.title ||
-                            b.title}
+                          {tasksById.get(b.taskId)?.title || b.title}
                         </strong>
                         <small>
                           {new Date(b.start).toLocaleTimeString('vi-VN', {

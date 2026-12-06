@@ -19,6 +19,10 @@ export type ChecklistStep = {
   done: boolean;
   documents?: StepDocument[];
 };
+export function checklistProgress(steps: ChecklistStep[] = []) {
+  const done = steps.filter((step) => step.done).length;
+  return { done, total: steps.length };
+}
 export function documentURL(value: string): string | null {
   try {
     const url = new URL(value.trim());

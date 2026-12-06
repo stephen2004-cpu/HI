@@ -40,6 +40,7 @@ export default function TaskSetup({
             change({
               status: e.target.value as Task['status'],
               completed: e.target.value === 'done',
+              completedByChecklist: undefined,
             })
           }
         >

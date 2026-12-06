@@ -581,7 +581,12 @@ export function editAllTaskRepeat(
     if (t.id === instance.id) {
       if (JSON.stringify(before.checklist) !== JSON.stringify(draft.checklist))
         next.checklist = structuredClone(draft.checklist);
-      for (const key of ['status', 'completed', 'actualOutput'] as const)
+      for (const key of [
+        'status',
+        'completed',
+        'completedByChecklist',
+        'actualOutput',
+      ] as const)
         if (before[key] !== draft[key])
           Object.assign(next, { [key]: draft[key] });
       if (!protectedTime && before.plannedStart !== draft.plannedStart)

@@ -1,6 +1,137 @@
 import { test, expect } from '@playwright/test';
+import { seriesFixture } from './task-series-fixture';
 test.beforeEach(async ({ page }) => {
   await page.clock.setSystemTime(new Date(2026, 9, 26, 8));
+});
+
+test('checklist fills the Time Block outline, celebrates once and reopens only that occurrence', async ({
+  page,
+}) => {
+  test.slow();
+  await page.clock.setSystemTime(new Date(2026, 10, 16, 6));
+  const { workspace } = seriesFixture();
+  const task = workspace.tasks.tasks.find(
+    (item) => item.repeatDate === '2026-11-16',
+  )!;
+  task.checklist = Array.from({ length: 4 }, (_, index) => ({
+    id: `step-${index}`,
+    text: `Chuẩn bị ${index + 1}`,
+    done: false,
+  }));
+  const series = workspace.tasks.tasks.find(
+    (item) => item.id === task.repeatSeriesId,
+  )!;
+  series.repeat!.rules[0].template.checklist = task.checklist;
+  const scheduled = workspace.planner.blocks.find((b) => b.taskId === task.id)!;
+  // Use a second, manually scheduled block with its own color.
+  workspace.planner.blocks.push({
+    id: 'custom-block',
+    taskId: task.id,
+    title: task.title,
+    start: scheduled.end,
+    end: scheduled.end + 5_400_000,
+    color: '',
+    displayColor: '#f87171',
+  });
+  await page.addInitScript(() => {
+    document.addEventListener('animationstart', (event) => {
+      if (event.animationName === 'block-check-pop')
+        document.documentElement.dataset.celebrated = 'true';
+    });
+  });
+  await page.goto('/#Lịch');
+  await page.evaluate((data) => {
+    for (const [key, value] of Object.entries(data))
+      localStorage.setItem(`lbd-focus-v2-${key}`, JSON.stringify(value));
+  }, workspace);
+  await page.reload();
+
+  const nav = page.getByRole('navigation');
+  const calendar = nav.getByRole('button', { name: 'Lịch', exact: true });
+  const focus = nav.getByRole('button', { name: 'Focus', exact: true });
+  const block = page
+    .getByRole('button', { name: 'Time Block Ăn sáng', exact: true })
+    .filter({ hasText: '08:00 – 09:30' });
+  const outline = block.locator('.block-progress-outline');
+  const fill = block.locator('.block-progress-fill');
+  const effects = page.locator('.time-block .block-completion-effect');
+  await expect(outline).toHaveAttribute('data-progress', '0');
+
+  await block.click();
+  const step = (index: number) =>
+    page.getByRole('checkbox', {
+      name: `Hoàn thành bước ${index}`,
+      exact: true,
+    });
+  for (const count of [1, 2, 3, 4]) {
+    await step(count).check();
+    await calendar.click();
+    await expect(outline).toHaveAttribute('data-progress', String(count * 25));
+    await expect(fill).toHaveAttribute(
+      'stroke-dashoffset',
+      String(100 - count * 25),
+    );
+    await expect(block.locator('.block-step-progress')).toHaveText(
+      `${count}/4 bước`,
+    );
+    if (count < 4) await focus.click();
+  }
+  await block.scrollIntoViewIfNeeded();
+  await expect(page.locator('html')).toHaveAttribute('data-celebrated', 'true');
+  await expect(effects).toHaveCount(0);
+  await expect(block).toHaveCSS('background-color', 'rgb(7, 61, 41)');
+  await expect(block.getByText('Đã hoàn thành')).toBeVisible();
+
+  await page.reload();
+  await block.scrollIntoViewIfNeeded();
+  await expect(outline).toHaveAttribute('data-progress', '100');
+  await expect(effects).toHaveCount(0);
+  await expect(page.locator('html')).not.toHaveAttribute(
+    'data-celebrated',
+    'true',
+  );
+  await page.getByLabel('Chế độ lịch').selectOption('month');
+  await expect(
+    page
+      .locator('.month-block.task-completed')
+      .filter({ hasText: '08:00' })
+      .first(),
+  ).toBeVisible();
+  await expect(
+    page.locator('.month-block').filter({ hasText: '3/4 bước' }),
+  ).toHaveCount(0);
+
+  await page.getByLabel('Chế độ lịch').selectOption('week');
+  await page.getByRole('button', { name: 'Hôm nay', exact: true }).click();
+  await block.click();
+  await step(4).uncheck();
+  await calendar.click();
+  await expect(outline).toHaveAttribute('data-progress', '75');
+  await expect(block).toHaveCSS('background-color', 'rgb(248, 113, 113)');
+  const saved = await page.evaluate(
+    () => JSON.parse(localStorage.getItem('lbd-focus-v2-tasks')!).tasks,
+  );
+  expect(saved).toContainEqual(
+    expect.objectContaining({
+      id: task.id,
+      completed: false,
+      status: 'doing',
+    }),
+  );
+  expect(saved).toContainEqual(
+    expect.objectContaining({
+      repeatDate: '2026-11-15',
+      completed: true,
+      checklist: [{ id: 'step', text: 'Chuẩn bị', done: true }],
+    }),
+  );
+  expect(saved).toContainEqual(
+    expect.objectContaining({
+      repeatDate: '2026-11-14',
+      completed: false,
+      checklist: [{ id: 'step', text: 'Chuẩn bị', done: false }],
+    }),
+  );
 });
 test('calendar first navigation, manual scheduling, edit, colors, restore and reporting', async ({
   page,

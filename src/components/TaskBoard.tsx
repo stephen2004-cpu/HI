@@ -38,6 +38,7 @@ import {
   type TaskRow,
 } from '../taskPeriods';
 import {
+  checklistEdit,
   changeTaskGroup,
   groups,
   timingOf,
@@ -524,6 +525,7 @@ export default function TaskBoard({
                       ? {
                           ...x,
                           completed: !x.completed,
+                          completedByChecklist: undefined,
                           status: !x.completed
                             ? ('done' as const)
                             : ('todo' as const),
@@ -1000,7 +1002,9 @@ export default function TaskBoard({
                   }
                   const ok = writeTasks(
                     latest.tasks.map((t) =>
-                      t.id === editing ? { ...t, checklist } : t,
+                      t.id === editing
+                        ? { ...t, ...checklistEdit(t, checklist) }
+                        : t,
                     ),
                   );
                   if (!ok)

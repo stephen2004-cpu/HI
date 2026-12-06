@@ -6,7 +6,7 @@ import {
 } from './focusWorkspace';
 import CalendarTaskDialog from './components/CalendarTaskDialog';
 import ModalMotion from './components/ModalMotion';
-import { usePageMotion } from './InterfaceFeedback';
+import { useCalendarCelebrations, usePageMotion } from './InterfaceFeedback';
 import {
   scheduleTaskRepeats,
   persistTaskCalendar,
@@ -55,6 +55,7 @@ import Calendar from './components/Calendar';
 import Insights from './components/Insights';
 import PlannerSettings from './components/PlannerSettings';
 import {
+  checklistEdit,
   changeTaskGroup,
   groups,
   readTasks,
@@ -116,6 +117,7 @@ export default function App() {
     { taskId: string; date: string; token: number } | undefined
   >();
   const [taskState, setTaskState] = useState(readTasks);
+  const calendarCelebrations = useCalendarCelebrations(taskState.tasks);
   const [plannerState] = useState(loadPlanner);
   const [planner, setPlanner] = useState(plannerState.data);
   const [plannerError, setPlannerError] = useState(
@@ -141,7 +143,13 @@ export default function App() {
     const ok = writeTasks(
       current.tasks.map((t) =>
         t.id === (dataRef.current.snapshot.run?.taskId || selectedTask)
-          ? { ...t, ...patch }
+          ? {
+              ...t,
+              ...patch,
+              ...(t.repeatSeriesId && patch.checklist
+                ? { repeatOverride: true }
+                : {}),
+            }
           : t,
       ),
     );
@@ -174,7 +182,7 @@ export default function App() {
         throw Error(
           'Checklist đã thay đổi hoặc không còn tồn tại. Hủy bản nháp để xem bản mới nhất.',
         );
-      const edited = { ...task, checklist };
+      const edited = { ...task, ...checklistEdit(task, checklist) };
       const next =
         scope === 'all'
           ? editAllTaskRepeat(
@@ -880,6 +888,7 @@ export default function App() {
         {screen === 'Lịch' && (
           <Calendar
             tasks={taskState.tasks}
+            {...calendarCelebrations}
             createTask={(start, end) => setCalendarSelection({ start, end })}
             planner={displayPlanner}
             initialDate={calendarDate}
