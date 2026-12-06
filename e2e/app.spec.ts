@@ -1,8 +1,9 @@
 import { test, expect } from '@playwright/test';
+import { savedHistory } from './focus-history';
 test.beforeEach(async ({ page }) => {
   await page.goto('/#Focus');
 });
-test('timer completes, persists history, exports CSV and clears history', async ({
+test('timer persists completed sessions without showing the history panel in Focus', async ({
   page,
 }) => {
   await page.getByLabel('Giờ', { exact: true }).fill('0');
@@ -18,21 +19,22 @@ test('timer completes, persists history, exports CSV and clears history', async 
     'aria-label',
     /00 giờ 00 phút/,
   );
-  await expect(
-    page.getByRole('cell', { name: 'Hoàn thành', exact: true }),
-  ).toBeVisible({ timeout: 6000 });
+  await expect
+    .poll(() => savedHistory(page), { timeout: 6000 })
+    .toMatchObject([{ name: 'Kiểm tra 2 giây', status: 'completed' }]);
+  const history = await savedHistory(page);
   await page.reload();
+  await expect(page.getByRole('timer')).toBeVisible();
   await expect(
-    page.getByRole('cell', { name: 'Kiểm tra 2 giây' }),
-  ).toBeVisible();
-  const download = page.waitForEvent('download');
-  await page.getByRole('button', { name: 'Xuất CSV' }).click();
-  expect((await download).suggestedFilename()).toMatch(/\.csv$/);
-  await page.getByRole('button', { name: 'Xóa toàn bộ lịch sử' }).click();
-  await page.getByRole('button', { name: 'Xóa lịch sử', exact: true }).click();
+    page.getByRole('heading', { name: 'Những khoảnh khắc tập trung' }),
+  ).toHaveCount(0);
+  expect(await savedHistory(page)).toEqual(history);
+  await page.getByRole('button', { name: 'Tổng quan', exact: true }).click();
   await expect(
-    page.getByText('Mỗi phút tập trung đều có ý nghĩa'),
-  ).toBeVisible();
+    page
+      .locator('.metric-grid article')
+      .filter({ hasText: 'Actual Focus Time đã lưu' }),
+  ).toContainText('2 giây');
 });
 test('pause, reload, resume, restart and end early', async ({ page }) => {
   await page.getByRole('button', { name: '15 giây', exact: true }).click();
@@ -48,16 +50,20 @@ test('pause, reload, resume, restart and end early', async ({ page }) => {
   await page
     .getByRole('button', { name: 'Khởi động lại', exact: true })
     .click();
-  await expect(
-    page.getByRole('cell', { name: 'Dừng sớm', exact: true }),
-  ).toHaveCount(1);
+  await expect
+    .poll(async () =>
+      (await savedHistory(page)).filter((entry) => entry.status === 'stopped'),
+    )
+    .toHaveLength(1);
   await page
     .getByRole('button', { name: 'Kết thúc phiên', exact: true })
     .click();
   await page.getByRole('button', { name: 'Kết thúc', exact: true }).click();
-  await expect(
-    page.getByRole('cell', { name: 'Dừng sớm', exact: true }),
-  ).toHaveCount(2);
+  await expect
+    .poll(async () =>
+      (await savedHistory(page)).filter((entry) => entry.status === 'stopped'),
+    )
+    .toHaveLength(2);
 });
 test('study editor, automatic transitions, loop and skip', async ({ page }) => {
   await page.getByRole('tab', { name: 'Chế độ học tập' }).click();
@@ -81,9 +87,13 @@ test('study editor, automatic transitions, loop and skip', async ({ page }) => {
   await expect(page.getByText('Phiên 2 / 3', { exact: true })).toBeVisible({
     timeout: 6000,
   });
-  await expect(
-    page.getByRole('cell', { name: 'Hoàn thành', exact: true }),
-  ).toHaveCount(1);
+  await expect
+    .poll(async () =>
+      (await savedHistory(page)).filter(
+        (entry) => entry.status === 'completed',
+      ),
+    )
+    .toHaveLength(1);
   await page.getByRole('button', { name: 'Tạm dừng', exact: true }).click();
   await page.getByRole('button', { name: 'Bỏ qua', exact: true }).click();
   await expect(page.getByText('Phiên 3 / 3', { exact: true })).toBeVisible();
@@ -122,9 +132,9 @@ test('recovers elapsed countdown on reload and renders without horizontal overfl
     localStorage.setItem('lbd-focus-v2-timer', JSON.stringify(d));
   });
   await page.reload();
-  await expect(
-    page.getByRole('cell', { name: 'Hoàn thành', exact: true }),
-  ).toBeVisible();
+  await expect
+    .poll(() => savedHistory(page))
+    .toMatchObject([{ status: 'completed' }]);
 });
 
 test('validates zero time, toggles audio and enters focus view', async ({
@@ -182,11 +192,19 @@ test('finishes an entire non-looping study chain', async ({ page }) => {
   await expect(
     page.getByRole('button', { name: 'Bắt đầu chuỗi học', exact: true }),
   ).toBeVisible({ timeout: 10000 });
-  await expect(
-    page.getByRole('cell', { name: 'Hoàn thành', exact: true }),
-  ).toHaveCount(3);
+  await expect
+    .poll(async () =>
+      (await savedHistory(page)).filter(
+        (entry) => entry.status === 'completed',
+      ),
+    )
+    .toHaveLength(3);
   await page.reload();
-  await expect(
-    page.getByRole('cell', { name: 'Hoàn thành', exact: true }),
-  ).toHaveCount(3);
+  await expect
+    .poll(async () =>
+      (await savedHistory(page)).filter(
+        (entry) => entry.status === 'completed',
+      ),
+    )
+    .toHaveLength(3);
 });

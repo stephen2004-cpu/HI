@@ -607,12 +607,6 @@ h1 em {
   align-items: center;
   gap: 6px;
 }
-.history {
-  border: 1px solid #252427;
-  border-radius: 15px;
-  background: #111113;
-  padding: 23px 25px 0;
-}
 .section-heading {
   display: flex;
   justify-content: space-between;
@@ -630,76 +624,6 @@ h1 em {
   color: #777377;
   margin: 8px 0 0;
   line-height: 1.7;
-}
-.history-title {
-  display: flex;
-  gap: 12px;
-  align-items: center;
-}
-.history-icon {
-  width: 37px;
-  height: 37px;
-  display: grid;
-  place-items: center;
-  background: #201c17;
-  color: #b69560;
-  border: 1px solid #342c21;
-  border-radius: 10px;
-}
-.history-actions {
-  display: flex;
-  gap: 12px;
-  align-items: center;
-}
-.empty-history {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  padding: 34px 15px 37px;
-  text-align: center;
-}
-.empty-icon {
-  width: 54px;
-  height: 54px;
-  border: 1px solid #282529;
-  background: #19171a;
-  display: grid;
-  place-items: center;
-  border-radius: 50%;
-  color: #5b5144;
-  margin-bottom: 17px;
-  position: relative;
-}
-.empty-icon:before,
-.empty-icon:after {
-  content: '';
-  position: absolute;
-  width: 30px;
-  height: 1px;
-  background: #252126;
-  top: 50%;
-}
-.empty-icon:before {
-  right: 68px;
-}
-.empty-icon:after {
-  left: 68px;
-}
-.empty-history h3 {
-  font-size: 12px;
-  font-weight: 450;
-  color: #9d9690;
-  margin: 0 0 9px;
-}
-.empty-history p {
-  font-size: 10px;
-  color: #635f62;
-  margin: 0;
-  line-height: 1.8;
-}
-.table-wrap {
-  overflow: auto;
-  margin-top: 23px;
 }
 table {
   border-collapse: collapse;
@@ -731,28 +655,6 @@ td:nth-child(4),
 td:nth-child(5) {
   font-size: 9px;
   white-space: nowrap;
-}
-.status {
-  display: inline-flex;
-  gap: 4px;
-  align-items: center;
-  font-size: 9px;
-  white-space: nowrap;
-  padding: 5px 7px;
-  border-radius: 5px;
-}
-.completed {
-  color: #b5be9a;
-  background: #9eac6b12;
-}
-.stopped {
-  color: #a79c8a;
-  background: #b7977012;
-}
-.history-note {
-  font-size: 9px;
-  color: #696266;
-  padding: 10px 0;
 }
 .quiet-quote {
   text-align: center;
@@ -1276,19 +1178,6 @@ footer p {
   .section-heading p {
     font-size: 9px;
   }
-  .history {
-    padding: 20px 18px 0;
-  }
-  .history-icon {
-    display: none;
-  }
-  .history-actions {
-    gap: 5px;
-  }
-  .history-actions .text-button {
-    font-size: 9px;
-    white-space: nowrap;
-  }
   .under-card {
     gap: 14px;
     font-size: 8px;
@@ -1312,9 +1201,6 @@ footer p {
   footer p {
     font-size: 8px;
     margin: 0;
-  }
-  .empty-history p {
-    font-size: 9px;
   }
   .timer-controls .outline > span {
     display: none;
@@ -1449,29 +1335,6 @@ footer p {
   .section-heading p {
     max-width: 200px;
     font-size: 8px;
-  }
-  .history {
-    padding: 18px 14px 0;
-  }
-  .history .section-heading {
-    align-items: flex-start;
-  }
-  .history .section-heading h2 {
-    font-size: 11px;
-    line-height: 1.6;
-  }
-  .history-actions {
-    gap: 0;
-  }
-  .history-actions .text-button {
-    font-size: 0;
-    padding: 7px 4px;
-  }
-  .history-actions .text-button svg {
-    width: 16px;
-  }
-  .history-actions .icon-button {
-    width: 27px;
   }
   .session-editor {
     padding: 18px 13px;
@@ -2169,18 +2032,11 @@ main:has(.linked-focus) {
 .linked-focus .focus-details {
   align-self: start;
 }
-.linked-focus .workspace-history {
-  grid-column: 1/-1;
-}
 .linked-focus .intro {
   display: none;
 }
 .linked-focus .focus-task-picker {
   margin-bottom: 16px;
-}
-.workspace-history {
-  min-width: 0;
-  max-width: 100%;
 }
 .focus-workspace {
   min-width: 0;

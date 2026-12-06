@@ -32,7 +32,7 @@ Nếu máy có sẵn Chromium và không tải được trình duyệt:
 PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH=/usr/bin/chromium npm run test:e2e
 ```
 
-Playwright kiểm tra ở desktop 1440 × 1100 và mobile giả lập 390 × 844. Kết quả/ảnh chụp được tạo trong `test-results/` (không đưa lên Git). Bộ kiểm thử chạy các phiên **2 giây** thật: hoàn thành, chuyển phiên, lặp, bỏ qua, tạm dừng/tiếp tục, khởi động lại, dừng sớm, tải lại trang, xuất CSV và xóa lịch sử. Kiểm tra khôi phục quá hạn dùng dữ liệu LocalStorage với deadline đã hết. Đây là kiểm thử Chromium, không thay thế thử trên iPhone/Safari hay thiết bị vật lý.
+Playwright kiểm tra ở desktop 1440 × 1100 và mobile giả lập 390 × 844. Kết quả/ảnh chụp được tạo trong `test-results/` (không đưa lên Git). Bộ kiểm thử chạy các phiên **2 giây** thật: hoàn thành, chuyển phiên, lặp, bỏ qua, tạm dừng/tiếp tục, khởi động lại, dừng sớm, tải lại trang và lưu lịch sử phiên. Kiểm tra khôi phục quá hạn dùng dữ liệu LocalStorage với deadline đã hết. Đây là kiểm thử Chromium, không thay thế thử trên iPhone/Safari hay thiết bị vật lý.
 
 ### Kiểm tra trước khi cập nhật V2
 
@@ -46,7 +46,7 @@ Chỉ chuyển sang Preview cập nhật sau khi checks đã xanh và xác nhậ
 - **Học tập:** mặc định học 30 phút → nghỉ 5 phút → học 30 phút. Chỉnh tên, số phút, âm thanh; thêm hoặc xóa phiên, bật lặp chuỗi trước khi bắt đầu. Nhập số phút thập phân để thử phiên ngắn (ví dụ `0.05` = 3 giây). Tối đa 50 phiên, luôn giữ ít nhất 1 phiên. Thiết lập chuỗi bị khóa khi đang chạy; bỏ qua phiên khi tạm dừng vẫn giữ trạng thái tạm dừng.
 - **Âm thanh:** chuông được tổng hợp bằng Web Audio, không dùng tệp âm thanh bên ngoài. Có âm lượng, tắt tiếng và nghe thử; mỗi phiên học/nghỉ có lựa chọn âm riêng, kể cả im lặng.
 - **Thông báo:** thông báo trong trang luôn hoạt động. Bấm biểu tượng chuông ở góc trên để chủ động xin quyền thông báo hệ thống cho lần mở trang hiện tại. Trang không tự xin quyền khi tải.
-- **Lịch sử:** lưu tên, loại, thời lượng đã đặt, bắt đầu/kết thúc và trạng thái. Dừng, khởi động lại hoặc bỏ qua ghi “Dừng sớm”; hoàn tất tự nhiên ghi “Hoàn thành”. Khi kết thúc chuỗi, chỉ phiên đã bắt đầu mới được ghi. CSV UTF-8 có BOM cho Excel, có xử lý ký tự trích dẫn và tiền tố công thức. Xóa lịch sử có xác nhận.
+- **Lịch sử:** lưu tên, loại, thời lượng đã đặt, bắt đầu/kết thúc và trạng thái. Dừng, khởi động lại hoặc bỏ qua ghi “Dừng sớm”; hoàn tất tự nhiên ghi “Hoàn thành”. Khi kết thúc chuỗi, chỉ phiên đã bắt đầu mới được ghi. Màn hình Tổng quan sử dụng lịch sử đã lưu để tính số liệu thời gian.
 
 ## Thời gian và lưu trữ
 
@@ -73,7 +73,6 @@ src/
   storage.ts                   Đọc, xác thực và lưu LocalStorage
   audio.ts                     Tổng hợp chuông và mở khóa âm thanh
   components/SessionEditor.tsx  Chỉnh chuỗi học/nghỉ
-  components/History.tsx        Bảng lịch sử và xuất CSV
   main.tsx                     Điểm vào, font tự lưu trữ
   styles.css                   Giao diện, responsive, biến thương hiệu
   ...
@@ -107,7 +106,7 @@ Nếu repository đã có thay đổi từ người khác, kiểm tra/fetch và 
 2. Trong Vercel chọn **Add New → Project**, kết nối GitHub và import `stephen2004-cpu/HI`.
 3. Framework preset: **Vite**. Root Directory: gốc repository. Install Command: `npm ci`. Build Command: `npm run build`. Output Directory: `dist`. Chọn Node.js **24.x**.
 4. Chế độ khách không cần biến môi trường. Auth cần `VITE_SUPABASE_URL` và `VITE_SUPABASE_PUBLISHABLE_KEY` cùng migration trong hướng dẫn bên dưới. Chỉ tạo **Preview** cho `feature/lbd-focus-v2`, không promote Production.
-5. Mở domain HTTPS được cấp, chạy một phiên 15 giây, kiểm tra âm thanh, khôi phục sau tải lại và CSV trên thiết bị của bạn.
+5. Mở domain HTTPS được cấp, chạy một phiên 15 giây, kiểm tra âm thanh, khôi phục sau tải lại và thời gian đã lưu trong Tổng quan trên thiết bị của bạn.
 
 Đây là ứng dụng tĩnh một trang, không có client-side routing nên không cần cấu hình rewrite. Có thể triển khai bằng gói miễn phí phù hợp điều kiện sử dụng của bạn; ứng dụng không phụ thuộc API Vercel. Việc triển khai/public URL chưa được thực hiện trong workspace này.
 

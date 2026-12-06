@@ -1,4 +1,5 @@
 import { test, expect } from '@playwright/test';
+import { savedHistory } from './focus-history';
 test('one-click habit deletion retains history and disappears across active screens; optional history purge stays protected', async ({
   page,
 }) => {
@@ -332,14 +333,26 @@ test('Study transitions retain their configured timing, replace one alert, and a
   await page
     .getByRole('button', { name: 'Bắt đầu chuỗi học', exact: true })
     .click();
-  await expect(
-    page.getByRole('cell', { name: 'Hoàn thành', exact: true }),
-  ).toHaveCount(1, { timeout: 6000 });
+  await expect
+    .poll(
+      async () =>
+        (await savedHistory(page)).filter(
+          (entry) => entry.status === 'completed',
+        ),
+      { timeout: 6000 },
+    )
+    .toHaveLength(1);
   await expect(page.locator('.alarm-banner')).toHaveCount(1);
   await page.getByRole('button', { name: 'Tắt chuông', exact: true }).click();
-  await expect(
-    page.getByRole('cell', { name: 'Hoàn thành', exact: true }),
-  ).toHaveCount(3, { timeout: 10000 });
+  await expect
+    .poll(
+      async () =>
+        (await savedHistory(page)).filter(
+          (entry) => entry.status === 'completed',
+        ),
+      { timeout: 10000 },
+    )
+    .toHaveLength(3);
   await expect(page.locator('.alarm-banner')).toHaveCount(1);
   const history = await page.evaluate(
     () =>

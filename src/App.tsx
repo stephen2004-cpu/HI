@@ -50,7 +50,6 @@ import {
 import { load, save, type Saved } from './storage';
 import { playSound, unlockAudio, startAlarm, stopAlarm } from './audio';
 import SessionEditor from './components/SessionEditor';
-import History from './components/History';
 import TaskBoard from './components/TaskBoard';
 import Calendar from './components/Calendar';
 import Insights from './components/Insights';
@@ -325,7 +324,7 @@ export default function App() {
     [],
   );
   const [storageError, setStorageError] = useState(false);
-  const [confirm, setConfirm] = useState<'stop' | 'clear' | null>(null);
+  const [confirmStop, setConfirmStop] = useState(false);
   const [notifications, setNotifications] = useState(false);
   const [focus, setFocus] = useState(false);
   const panel = useRef<HTMLElement>(null);
@@ -476,7 +475,7 @@ export default function App() {
     setSelectedTask('');
     setSelectedBlock('');
     setMode('timer');
-    setConfirm(null);
+    setConfirmStop(false);
     silenceAlarm();
     setFocus(false);
     if (document.fullscreenElement) void document.exitFullscreen();
@@ -651,7 +650,7 @@ export default function App() {
           ...d.snapshot.history,
         ].slice(0, 1000),
       });
-    setConfirm(null);
+    setConfirmStop(false);
   };
   const restart = () => {
     const d = fresh();
@@ -1181,7 +1180,7 @@ export default function App() {
                               if (document.fullscreenElement)
                                 void document.exitFullscreen();
                               setFocus(false);
-                              setConfirm('stop');
+                              setConfirmStop(true);
                             }}
                           >
                             <Square size={17} />
@@ -1342,12 +1341,6 @@ export default function App() {
                   saveReview={saveReview}
                 />
               )}
-              <div className="workspace-history">
-                <History
-                  history={data.snapshot.history}
-                  onClear={() => setConfirm('clear')}
-                />
-              </div>
             </div>
           </>
         )}
@@ -1410,8 +1403,8 @@ export default function App() {
           trình duyệt; dữ liệu hiện tại chỉ giữ trong lần mở này.
         </div>
       )}
-      <ModalMotion backdrop onBackdropClick={() => setConfirm(null)}>
-        {confirm && (
+      <ModalMotion backdrop onBackdropClick={() => setConfirmStop(false)}>
+        {confirmStop ? (
           <div
             role="alertdialog"
             aria-modal="true"
@@ -1419,7 +1412,7 @@ export default function App() {
             className="modal"
             onClick={(e) => e.stopPropagation()}
             onKeyDown={(e) => {
-              if (e.key === 'Escape') setConfirm(null);
+              if (e.key === 'Escape') setConfirmStop(false);
               if (e.key === 'Tab') {
                 const buttons = e.currentTarget.querySelectorAll('button');
                 const first = buttons[0],
@@ -1434,39 +1427,24 @@ export default function App() {
               }
             }}
           >
-            <h2 id="dialog-title">
-              {confirm === 'clear'
-                ? 'Xóa toàn bộ lịch sử?'
-                : 'Kết thúc phiên hiện tại?'}
-            </h2>
+            <h2 id="dialog-title">Kết thúc phiên hiện tại?</h2>
             <p>
-              {confirm === 'clear'
-                ? 'Thao tác này không thể hoàn tác. Bạn có thể xuất CSV để giữ lại trước khi xóa.'
-                : 'Phiên hiện tại sẽ được lưu vào lịch sử với trạng thái dừng sớm.'}
+              Phiên hiện tại sẽ được lưu vào lịch sử với trạng thái dừng sớm.
             </p>
             <div className="modal-actions">
               <button
                 autoFocus
                 className="button outline"
-                onClick={() => setConfirm(null)}
+                onClick={() => setConfirmStop(false)}
               >
                 Quay lại
               </button>
-              <button
-                className="button primary"
-                onClick={() => {
-                  if (confirm === 'stop') stop();
-                  else {
-                    snap({ ...dataRef.current.snapshot, history: [] });
-                    setConfirm(null);
-                  }
-                }}
-              >
-                {confirm === 'clear' ? 'Xóa lịch sử' : 'Kết thúc'}
+              <button className="button primary" onClick={stop}>
+                Kết thúc
               </button>
             </div>
           </div>
-        )}
+        ) : null}
       </ModalMotion>
     </div>
   );

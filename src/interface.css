@@ -126,7 +126,6 @@ button:disabled {
 .icon-button,
 .checklist-row button,
 .habit-edit,
-.history-actions button,
 .task-actions button {
   transition:
     background var(--ui-fast),
@@ -218,7 +217,6 @@ h1 {
 .habit-table-scroll,
 .planner-settings,
 .account-panel,
-.history,
 .metric-grid article,
 .dashboard-hero,
 .habit-connections {
@@ -697,24 +695,6 @@ progress::-moz-progress-bar {
   color: #d7b677;
   font-size: 12px;
   font-weight: 600;
-}
-.history {
-  padding: 22px;
-  border: 1px solid var(--ui-edge);
-}
-.history h2 {
-  letter-spacing: -0.025em;
-}
-.table-wrap {
-  border-radius: 13px;
-  border-color: var(--ui-edge);
-}
-.table-wrap th {
-  color: #c3bba9;
-  background: #1d1f18;
-}
-.table-wrap td {
-  line-height: 1.7;
 }
 .planner-settings {
   padding: clamp(22px, 4vw, 38px);

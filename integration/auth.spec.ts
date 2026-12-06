@@ -159,12 +159,14 @@ test('email signup, two-device sync, RLS, logout isolation and consented guest i
   });
   await mobileNav.getByRole('button', { name: 'Lịch', exact: true }).click();
   await expect(mobile.locator('.time-block')).toHaveCount(1);
-  await mobileNav.getByRole('button', { name: 'Focus', exact: true }).click();
+  await mobileNav
+    .getByRole('button', { name: 'Tổng quan', exact: true })
+    .click();
   await expect(
     mobile
-      .locator('.history')
-      .getByRole('cell', { name: 'Hoàn thành', exact: true }),
-  ).toBeVisible();
+      .locator('.metric-grid article')
+      .filter({ hasText: 'Actual Focus Time đã lưu' }),
+  ).toContainText('2 giây');
   await desktopNav.getByRole('button', { name: 'Task', exact: true }).click();
   await page
     .getByRole('button', { name: 'Sao lưu dữ liệu khách', exact: true })

@@ -1,4 +1,5 @@
 import { test, expect } from '@playwright/test';
+import { savedHistory } from './focus-history';
 test('guest timer remains usable and account import cannot happen without login', async ({
   page,
 }) => {
@@ -24,7 +25,7 @@ test('guest timer remains usable and account import cannot happen without login'
   await page
     .getByRole('button', { name: 'Bắt đầu tập trung', exact: true })
     .click();
-  await expect(
-    page.getByRole('cell', { name: 'Hoàn thành', exact: true }),
-  ).toBeVisible({ timeout: 6000 });
+  await expect
+    .poll(() => savedHistory(page), { timeout: 6000 })
+    .toMatchObject([{ status: 'completed' }]);
 });
