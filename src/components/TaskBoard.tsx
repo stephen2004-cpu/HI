@@ -2,6 +2,7 @@ import { taskDeletionIssue, taskSeriesDeletionIssue } from '../taskDeletion';
 import { Check } from 'lucide-react';
 import TaskScopeChoice from './TaskScopeChoice';
 import {
+  cancelDeletedTaskBlocks,
   scheduleOf,
   hasTaskStart,
   repeatDraft,
@@ -114,6 +115,7 @@ export default function TaskBoard({
     {},
   );
   const form = useRef<HTMLFormElement>(null);
+  const seriesDeleteDialog = useRef<HTMLDialogElement>(null);
   const editBaseline = useRef<Task | null>(null);
   const mounted = useRef(true),
     deleteRequest = useRef(0);
@@ -395,13 +397,18 @@ export default function TaskBoard({
         : latest.tasks.filter((x) => x.id !== t.id);
       const currentPlanner = loadPlanner();
       if (currentPlanner.error) throw Error('Không đọc được lịch. Chưa xóa.');
-      const scheduled = scheduleTaskRepeats(
-        next,
-        currentPlanner.data,
-        range.from,
-        range.to,
-        taskProtectedIds(),
-      );
+      const scheduled = t.repeatSeriesId
+        ? {
+            tasks: next,
+            planner: cancelDeletedTaskBlocks(currentPlanner.data, next),
+          }
+        : scheduleTaskRepeats(
+            next,
+            currentPlanner.data,
+            range.from,
+            range.to,
+            taskProtectedIds(),
+          );
       if (!persistTaskCalendar(scheduled.tasks, scheduled.planner))
         throw Error('Không lưu được thao tác xóa. Dữ liệu cũ được giữ.');
       setTasks(readTasks().tasks);
@@ -432,19 +439,61 @@ export default function TaskBoard({
   };
   const deletionChoice = (t: Task) =>
     t.repeatSeriesId ? (
-      <TaskScopeChoice
-        name="Xác nhận xóa Task"
-        description={`Bạn muốn xóa lần ngày ${t.repeatDate} hay toàn bộ chuỗi “${t.title}”? Các Time Block liên quan sẽ được gỡ khỏi lịch.`}
-        busy={deleteBusy}
-        error={deleteError}
-        onSingle={() => void removeTask(t, 'single')}
-        onAll={() => void removeTask(t, 'all')}
-        onCancel={() => {
-          deleteRequest.current++;
-          setDeleting(null);
-          setDeleteError('');
-        }}
-      />
+      <>
+        <TaskScopeChoice
+          name="Xác nhận xóa Task"
+          description={`Bạn muốn xóa lần ngày ${t.repeatDate} hay toàn bộ chuỗi “${t.title}”? Các Time Block liên quan sẽ được gỡ khỏi lịch.`}
+          busy={deleteBusy}
+          error={deleteError}
+          onSingle={() => void removeTask(t, 'single')}
+          onAll={() => {
+            setDeleteError('');
+            seriesDeleteDialog.current?.showModal();
+          }}
+          onCancel={() => {
+            deleteRequest.current++;
+            setDeleting(null);
+            setDeleteError('');
+          }}
+        />
+        <dialog
+          ref={seriesDeleteDialog}
+          className="block-editor task-series-delete-dialog"
+          aria-label="Xác nhận xóa toàn bộ chuỗi Task lặp"
+          aria-busy={deleteBusy}
+          onCancel={(event) => {
+            if (deleteBusy) event.preventDefault();
+          }}
+          onClose={() => setDeleteError('')}
+        >
+          <h2>Xóa toàn bộ chuỗi “{t.title}”?</h2>
+          <p>
+            Chuỗi chứa lần ngày {t.repeatDate} sẽ dừng lặp. Tất cả các lần thuộc
+            chuỗi này và Time Block liên quan sẽ được gỡ khỏi Task và Lịch.
+            Checklist và lịch sử Focus được giữ trong dữ liệu.
+          </p>
+          {deleteError && <p role="alert">{deleteError}</p>}
+          {deleteBusy && <p role="status">Đang kiểm tra bảo vệ dấu xóa…</p>}
+          <div className="scope-actions">
+            <button
+              type="button"
+              className="button outline"
+              disabled={deleteBusy}
+              onClick={() => seriesDeleteDialog.current?.close()}
+            >
+              Hủy xóa
+            </button>
+            <button
+              type="button"
+              className="button danger"
+              disabled={deleteBusy}
+              onClick={() => void removeTask(t, 'all')}
+            >
+              Xác nhận xóa toàn bộ chuỗi
+            </button>
+          </div>
+        </dialog>
+      </>
     ) : null;
   const taskCard = (row: TaskRow) => {
     const t = row.task;

@@ -25,7 +25,7 @@ async function login(p: Page, email: string, password: string) {
     timeout: 15000,
   });
   await p.getByRole('button', { name: 'Tháng', exact: true }).click();
-  await expect(p.locator('.task-repeat-badge')).toHaveCount(5);
+  await expect(p.locator('.task-repeat-badge')).toHaveCount(6);
 }
 const local = (p: Page, user: string) =>
   p.evaluate(
@@ -35,7 +35,7 @@ const local = (p: Page, user: string) =>
       ).tasks,
     user,
   );
-test('desktop/mobile share series edits; capability gate refuses mutation; series deletion wins over offline stale edits and fresh legacy writes', async ({
+test('desktop/mobile deletion preserves a same-title series and surviving dates across offline and stale writes', async ({
   browser,
 }) => {
   const api = createClient(cfg.url, cfg.key, {
@@ -46,7 +46,11 @@ test('desktop/mobile share series edits; capability gate refuses mutation; serie
   const signup = await api.auth.signUp({ email, password });
   expect(signup.error).toBeNull();
   const user = signup.data.user!.id;
-  const { workspace, root } = seriesFixture();
+  const { workspace, root, instance } = seriesFixture(true);
+  const peer = workspace.tasks.tasks.find((t) => t.id === 'same-title-peer')!;
+  const peerTasks = workspace.tasks.tasks.filter(
+    (t) => t.id === peer.id || t.id === peer.repeatSeriesId,
+  );
   expect(
     (
       await api.rpc('lbd_commit_workspace', {
@@ -104,10 +108,54 @@ test('desktop/mobile share series edits; capability gate refuses mutation; serie
       checklist: [{ id: 'step', text: 'Chuẩn bị', done: true }],
     });
     await navigation.getByRole('button', { name: 'Task', exact: true }).click();
+    await p.getByRole('button', { name: 'Tháng', exact: true }).click();
     await card(p, '2026-11-14')
       .getByRole('button', { name: 'Xóa', exact: true })
       .click();
     const choice = p.getByRole('group', { name: 'Xác nhận xóa Task' });
+    const confirm = p.getByRole('dialog', {
+      name: 'Xác nhận xóa toàn bộ chuỗi Task lặp',
+    });
+    const confirmDelete = confirm.getByRole('button', {
+      name: 'Xác nhận xóa toàn bộ chuỗi',
+    });
+    await choice.getByRole('button', { name: 'Chỉ lần này' }).click();
+    await expect(card(p, '2026-11-14')).toHaveCount(0);
+    await expect(p.locator('.sync-status')).toHaveClass(/synced/, {
+      timeout: 15000,
+    });
+    await expect
+      .poll(
+        async () =>
+          (await local(q, user)).some(
+            (t: any) => t.id === instance.id && t.deletedAt,
+          ),
+        { timeout: 15000 },
+      )
+      .toBe(true);
+    await q.getByRole('button', { name: 'Tháng', exact: true }).click();
+    await expect(card(q, '2026-11-14')).toHaveCount(0);
+    await expect(card(q, '2026-11-15')).toHaveCount(1);
+    const afterSingle = (await api.rpc('lbd_read_workspace')).data.payload;
+    expect(
+      afterSingle.tasks.tasks
+        .filter((t: any) => t.deletedAt)
+        .map((t: any) => t.id),
+    ).toEqual([instance.id]);
+    const cancelledAfterSingle = afterSingle.planner.blocks.filter(
+      (b: any) => b.cancelled,
+    );
+    expect(cancelledAfterSingle.map((b: any) => b.id).sort()).toEqual(
+      workspace.planner.blocks
+        .filter(
+          (b) => b.taskId === instance.id || b.automaticTaskId === instance.id,
+        )
+        .map((b) => b.id)
+        .sort(),
+    );
+    await card(p, '2026-11-15')
+      .getByRole('button', { name: 'Xóa', exact: true })
+      .click();
     await p.route('**/rest/v1/rpc/lbd_task_series_deletion_capabilities', (r) =>
       r.fulfill({
         status: 404,
@@ -122,9 +170,17 @@ test('desktop/mobile share series edits; capability gate refuses mutation; serie
     await choice
       .getByRole('button', { name: 'Toàn bộ chuỗi lặp', exact: true })
       .click();
-    await expect(choice.getByRole('alert')).toContainText('chưa được bật');
+    await confirmDelete.click();
+    await expect(confirm.getByRole('alert')).toContainText(
+      'lbd_task_series_deletion_capabilities',
+    );
     expect(await local(p, user)).toEqual(before);
     await p.unroute('**/rest/v1/rpc/lbd_task_series_deletion_capabilities');
+    await desktop.setOffline(true);
+    await confirmDelete.click();
+    await expect(confirm.getByRole('alert')).toContainText('Kiểm tra mạng');
+    expect(await local(p, user)).toEqual(before);
+    await desktop.setOffline(false);
     await q.getByRole('button', { name: 'Tháng', exact: true }).click();
     await expect(card(q, '2026-11-16')).toBeVisible();
     await phone.setOffline(true);
@@ -140,10 +196,9 @@ test('desktop/mobile share series edits; capability gate refuses mutation; serie
       .getByRole('group', { name: 'Phạm vi lưu Task lặp' })
       .getByRole('button', { name: 'Chỉ lần này', exact: true })
       .click();
-    await choice
-      .getByRole('button', { name: 'Toàn bộ chuỗi lặp', exact: true })
-      .click();
-    await expect(p.locator('.task-repeat-badge')).toHaveCount(0);
+    await confirmDelete.click();
+    await expect(card(p, '2026-11-15')).toHaveCount(0);
+    await expect(p.locator('.task-repeat-badge')).toHaveCount(1);
     await expect(p.locator('.sync-status')).toHaveClass(/synced/, {
       timeout: 15000,
     });
@@ -156,7 +211,8 @@ test('desktop/mobile share series edits; capability gate refuses mutation; serie
         { timeout: 20000 },
       )
       .toBe(true);
-    await expect(q.locator('.task-repeat-badge')).toHaveCount(0);
+    await q.getByRole('button', { name: 'Tháng', exact: true }).click();
+    await expect(q.locator('.task-repeat-badge')).toHaveCount(1);
     await expect(q.locator('.sync-status')).toHaveClass(
       /synced|conflict|remote-waiting/,
       { timeout: 15000 },
@@ -184,9 +240,16 @@ test('desktop/mobile share series edits; capability gate refuses mutation; serie
     });
     const server = (await api.rpc('lbd_read_workspace')).data;
     expect(server.payload.timer).toEqual(workspace.timer);
-    expect(server.payload.planner.blocks.every((b: any) => b.cancelled)).toBe(
-      true,
+    expect(
+      server.payload.planner.blocks.filter((b: any) => !b.cancelled),
+    ).toEqual(
+      workspace.planner.blocks.filter((b) => b.id === 'same-title-block'),
     );
+    expect(
+      server.payload.tasks.tasks.filter((t: any) =>
+        peerTasks.some((peer) => peer.id === t.id),
+      ),
+    ).toEqual(expect.arrayContaining(peerTasks));
     expect(
       server.payload.tasks.tasks.find((t: any) => t.id === 'independent'),
     ).toEqual(workspace.tasks.tasks.find((t) => t.id === 'independent'));
@@ -228,8 +291,11 @@ test('desktop/mobile share series edits; capability gate refuses mutation; serie
     ).toBe(true);
     await p.reload();
     await q.reload();
-    await expect(p.locator('.task-repeat-badge')).toHaveCount(0);
-    await expect(q.locator('.task-repeat-badge')).toHaveCount(0);
+    for (const page of [p, q]) {
+      await page.getByRole('button', { name: 'Tháng', exact: true }).click();
+      await expect(card(page, '2026-11-22')).toHaveCount(1);
+      await expect(page.locator('.task-repeat-badge')).toHaveCount(1);
+    }
     await expect(p.locator('.sync-status')).toHaveClass(/synced/, {
       timeout: 15000,
     });

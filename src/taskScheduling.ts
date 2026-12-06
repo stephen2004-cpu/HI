@@ -70,6 +70,39 @@ function legacySchedule(tasks: Task[], rootId: string) {
     return undefined;
   }
 }
+function taskBlockDeletionCheck(tasks: Task[]) {
+  const deletedSeries = new Set(
+    tasks.filter((t) => t.repeat && t.deletedAt !== undefined).map((t) => t.id),
+  );
+  const deletedTasks = new Set(
+    tasks
+      .filter(
+        (t) =>
+          t.deletedAt !== undefined ||
+          (t.repeatSeriesId && deletedSeries.has(t.repeatSeriesId)),
+      )
+      .map((t) => t.id),
+  );
+  return (block: TimeBlock) =>
+    deletedTasks.has(block.taskId) ||
+    (block.automaticTaskId !== undefined &&
+      deletedTasks.has(block.automaticTaskId)) ||
+    (block.recurringTaskId !== undefined &&
+      deletedSeries.has(block.recurringTaskId));
+}
+
+export function cancelDeletedTaskBlocks(planner: Planner, tasks: Task[]) {
+  const isDeleted = taskBlockDeletionCheck(tasks);
+  return {
+    ...planner,
+    blocks: planner.blocks.map((block) =>
+      !block.cancelled && isDeleted(block)
+        ? { ...block, cancelled: true }
+        : block,
+    ),
+  };
+}
+
 export function visibleTaskBlocks(
   blocks: TimeBlock[],
   tasks: Task[],
@@ -79,19 +112,11 @@ export function visibleTaskBlocks(
   const visible = new Set(
     visibleTaskInstances(tasks, now, protectedIds).map((t) => t.id),
   );
-  const deletedSeries = new Set(
-    tasks.filter((t) => t.repeat && t.deletedAt !== undefined).map((t) => t.id),
-  );
+  const isDeleted = taskBlockDeletionCheck(tasks);
   return blocks.filter((b) => {
-    if (b.cancelled) return false;
+    if (b.cancelled || isDeleted(b)) return false;
     const task = tasks.find((t) => t.id === b.taskId);
-    if (
-      task?.deletedAt !== undefined ||
-      (task?.repeatSeriesId && deletedSeries.has(task.repeatSeriesId)) ||
-      (b.recurringTaskId && deletedSeries.has(b.recurringTaskId)) ||
-      (b.automaticTaskId && !task)
-    )
-      return false;
+    if (b.automaticTaskId && !task) return false;
     return !b.recurringTaskId || !task || visible.has(task.id);
   });
 }
@@ -178,28 +203,22 @@ export function scheduleTaskRepeats(
   let added = 0,
     updated = 0,
     cancelled = 0;
-  const deletedSeries = new Set(
-    next.filter((t) => t.repeat && t.deletedAt !== undefined).map((t) => t.id),
-  );
+  const isDeleted = taskBlockDeletionCheck(next);
   for (let i = 0; i < blocks.length; i++) {
     const b = blocks[i],
       task = next.find((t) => t.id === b.taskId);
     if (b.cancelled) continue;
-    if (
-      task?.deletedAt !== undefined ||
-      (b.recurringTaskId && deletedSeries.has(b.recurringTaskId))
-    ) {
+    if (isDeleted(b)) {
       blocks[i] = { ...b, cancelled: true };
       cancelled++;
       continue;
     }
     if (!b.recurringTaskId || !task) continue;
     if (
-      task.deletedAt !== undefined ||
-      (!live.has(task.id) &&
-        b.start >= +now &&
-        !task.completed &&
-        !protectedIds.has(task.id))
+      !live.has(task.id) &&
+      b.start >= +now &&
+      !task.completed &&
+      !protectedIds.has(task.id)
     ) {
       blocks[i] = { ...b, cancelled: true };
       cancelled++;

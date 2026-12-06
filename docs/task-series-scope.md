@@ -9,13 +9,15 @@ Ví dụ: “Ăn sáng” lặp T2–CN. Đổi hồng sang xanh và chọn toà
 Bấm **Xóa** trên thẻ hoặc **Xóa vĩnh viễn** trong biểu mẫu Task lặp:
 
 - **Chỉ lần này**: xóa đúng ngày đã chọn, không sinh lại ngày đó; chuỗi vẫn tiếp tục.
-- **Toàn bộ chuỗi lặp**: ẩn tất cả lần của chuỗi và ngừng sinh mới. Các Time Block liên kết, kể cả lịch thủ công của chuỗi, được hủy khỏi lịch. Task độc lập, Habit và lịch sử Focus giữ nguyên.
+- **Toàn bộ chuỗi lặp**: mở hộp thoại xác nhận, ghi rõ chuỗi chứa ngày đã chọn. Sau khi xác nhận mới ẩn tất cả lần của chuỗi và ngừng sinh mới. Các Time Block liên kết, kể cả lịch thủ công của chuỗi, được hủy khỏi lịch. Task độc lập, Habit và lịch sử Focus giữ nguyên.
 
 Xóa dùng dấu xóa bền vững (`deletedAt`), không xóa vật lý lịch sử. Root của chuỗi và các lần được giữ trong JSON/sao lưu để dữ liệu cũ không làm chuỗi xuất hiện lại. Giữ nguyên dấu xóa cũ của từng lần. Root gửi trước các lần; máy chủ hoàn tất xử lý chuỗi/lịch sau câu lệnh ghi để không xung đột với upsert nhiều Task trong cùng lượt. Cả payload cũ gửi root cuối cũng được bảo vệ. Không tạo hàng nghìn lượt đồng bộ riêng.
 
 ## Bảo vệ Supabase và bước còn lại trên project thật
 
-Sửa màu/nội dung chung dùng API workspace hiện có. Xóa riêng dùng `lbd_task_repeat_capabilities()` phiên bản 1 hiện có. Xóa toàn bộ trên tài khoản yêu cầu **RPC mới** `lbd_task_series_deletion_capabilities()` trả về 1. Nếu chưa cài, UI báo chưa bật và **không sửa dữ liệu cục bộ**. Chế độ khách dùng dấu xóa cục bộ.
+Sửa màu/nội dung chung dùng API workspace hiện có. Xóa riêng dùng `lbd_task_repeat_capabilities()` phiên bản 1 hiện có. Xóa toàn bộ trên tài khoản yêu cầu `lbd_task_series_deletion_capabilities()` trả về 1. Nút xác nhận có thể thử lại sau khi kết nối hoặc cấu hình được khắc phục. Khi mất mạng hoặc RPC không trả về phiên bản hỗ trợ, ứng dụng giữ nguyên dữ liệu cục bộ. Chế độ khách dùng dấu xóa cục bộ.
+
+Thông báo cũ “Xóa toàn bộ chuỗi chưa được bật cho tài khoản này” ánh xạ từ `PGRST202`, `42883` hoặc HTTP 404 của RPC xóa chuỗi. Nó không phải một cài đặt theo tài khoản. Phản hồi này không đủ để phân biệt thiếu hàm SQL, API schema cache cũ hoặc kết nối sai dự án. HTTP 403/`42501` là nhánh quyền thực thi; HTTP 401 hoặc lỗi JWT là nhánh phiên đăng nhập.
 
 Installer đã chuẩn bị: [install_task_series_deletions_safe.sql](../supabase/manual/install_task_series_deletions_safe.sql). **Chưa chạy trên Supabase thật; chỉ áp dụng sau khi chủ tài khoản chấp thuận.** Không cần sửa Vercel Production hoặc xóa deployment cũ.
 
@@ -23,10 +25,10 @@ Installer chỉ mở rộng guard Task hiện có, thêm guard hoàn tất theo 
 
 Khi được chấp thuận:
 
-1. Xuất sao lưu tài khoản trên thiết bị có dữ liệu mới nhất; dừng chỉnh sửa, đóng các tab app còn lại trên hai máy.
-2. Đúng project `lbd-focus-db` (`vsfoytltixprwluxajyi`), SQL Editor role `postgres`, chạy **toàn bộ** installer một lần. Thông báo thành công phải là “Task series deletion protection installed. Existing app rows unchanged…”. Nếu lỗi, dừng và giữ nguyên app.
-3. Chạy [task_series_readonly.sql](../supabase/diagnostics/task_series_readonly.sql): cả **9 cột true**. Đây chỉ là xác nhận cấu hình, chưa chứng minh đồng bộ tài khoản thật.
-4. Mở cùng Preview mới trên hai thiết bị, cùng tài khoản; chờ Đã đồng bộ. Tạo một Task thử lặp 3 lần. Đổi màu cả chuỗi, kiểm tra trên máy kia. Xóa một lần, rồi xóa cả chuỗi còn lại; reload hai máy và kiểm tra không quay lại. Chỉ dùng với công việc thật sau khi thử đạt.
+1. Đối chiếu dự án Supabase mà Preview đang kết nối. Chạy [task_series_readonly.sql](../supabase/diagnostics/task_series_readonly.sql) chỉ đọc trên đúng dự án. Nếu cả **9 cột true**, kiểm tra API/cache và quyền gọi RPC trước khi cân nhắc bất kỳ thay đổi SQL nào. Nếu cài đặt một phần hoặc có khác biệt về guard/quyền, dừng và đối chiếu kết quả trước.
+2. Trước khi cài, xác nhận có bản sao lưu cơ sở dữ liệu có thể khôi phục và kiểm tra khả năng khôi phục trên môi trường tách biệt. Xuất thêm JSON tài khoản từ thiết bị có dữ liệu mới nhất. Tạm dừng ghi dữ liệu khi thực hiện.
+3. Sau khi chủ dự án duyệt, dùng SQL Editor role `postgres` trên đúng dự án và chạy **toàn bộ** installer một lần nếu chẩn đoán cho thấy thiếu cài đặt. Thông báo thành công phải là “Task series deletion protection installed. Existing app rows unchanged…”. Nếu lỗi, dừng và kiểm tra nguyên nhân. Chạy lại diagnostics để xác nhận cả **9 cột true**.
+4. Mở cùng Preview mới trên hai thiết bị, cùng tài khoản; chờ Đã đồng bộ. Với Task mẫu lặp ba lần, xóa một lần rồi xóa phần còn lại của chuỗi. Kiểm tra Time Block, tải lại hai máy và xác nhận không xuất hiện lại trước khi dùng với công việc thật.
 
 ## Kiểm chứng cục bộ
 

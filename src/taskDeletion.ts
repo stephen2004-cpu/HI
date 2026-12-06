@@ -45,6 +45,6 @@ export function taskSeriesDeletionIssue(
     ['PGRST202', '42883'].includes(result.error?.code ?? '') ||
     result.status === 404
   )
-    return 'Xóa toàn bộ chuỗi chưa được bật cho tài khoản này. Chưa xóa Task; dữ liệu, Checklist và lịch sử vẫn được giữ.';
+    return 'Không tìm thấy RPC lbd_task_series_deletion_capabilities hoặc API schema cache chưa cập nhật. Cần kiểm tra bộ bảo vệ xóa chuỗi trên đúng dự án Supabase. Chưa xóa Task; dữ liệu, Checklist và lịch sử vẫn được giữ.';
   return taskDeletionIssue(result);
 }

@@ -409,7 +409,8 @@ export function deleteTaskRepeat(
   const current = tasks.find((t) => t.id === instance.id);
   if (
     !current?.repeatSeriesId ||
-    current.repeatSeriesId !== instance.repeatSeriesId
+    current.repeatSeriesId !== instance.repeatSeriesId ||
+    current.repeatDate !== instance.repeatDate
   )
     throw Error('Không đọc được lần Task mới nhất. Chưa xóa.');
   if (

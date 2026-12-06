@@ -35,7 +35,24 @@ it('requires the separate series capability and preserves existing single-occurr
       error: { code: 'PGRST202' },
       status: 404,
     }),
-  ).toContain('Xóa toàn bộ chuỗi chưa được bật');
+  ).toContain('lbd_task_series_deletion_capabilities');
+  expect(
+    taskSeriesDeletionIssue({
+      data: null,
+      error: { code: '42501' },
+      status: 403,
+    }),
+  ).toContain('quyền EXECUTE');
+  expect(
+    taskSeriesDeletionIssue({
+      data: null,
+      error: { code: 'PGRST301' },
+      status: 401,
+    }),
+  ).toContain('Đăng nhập lại');
+  expect(
+    taskSeriesDeletionIssue({ data: null, error: {}, status: 0 }),
+  ).toContain('Kiểm tra mạng');
   expect(taskSeriesDeletionIssue({ data: 2, error: null })).toContain(
     'Chưa xóa Task',
   );

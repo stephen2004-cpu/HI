@@ -38,6 +38,12 @@
 .scope-actions .button {
   flex: 1 1 155px;
 }
+.task-series-delete-dialog {
+  color: var(--cream);
+}
+.task-series-delete-dialog::backdrop {
+  background: #000b;
+}
 * {
   box-sizing: border-box;
 }

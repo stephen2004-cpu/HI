@@ -2,7 +2,7 @@ import { emptyWorkspace } from '../src/workspace';
 import { createTaskRepeat } from '../src/taskRecurrence';
 import { scheduleTaskRepeats } from '../src/taskScheduling';
 import type { Task } from '../src/tasks';
-export function seriesFixture() {
+export function seriesFixture(includeDeletionCases = false) {
   const source: Task = {
     id: 'breakfast',
     title: 'Ăn sáng',
@@ -64,5 +64,43 @@ export function seriesFixture() {
     end: +new Date(2026, 10, 13, 7, 10),
     status: 'stopped',
   });
+  if (includeDeletionCases) {
+    const peer = createTaskRepeat(
+      {
+        ...source,
+        id: 'same-title-peer',
+        group: 'do',
+        plannedStart: undefined,
+        plannedEndTime: undefined,
+        repeatSchedule: null,
+      },
+      {
+        mode: 'weekly',
+        startDate: '2026-11-22',
+        days: [0],
+        ending: { type: 'count', count: 1 },
+      },
+    );
+    workspace.tasks.tasks.push(peer.root, peer.instance);
+    const block = workspace.planner.blocks.find(
+      (b) => b.taskId === instance.id,
+    )!;
+    workspace.planner.blocks.push(
+      {
+        ...block,
+        id: 'single-legacy-block',
+        taskId: '',
+        automaticTaskId: instance.id,
+      },
+      {
+        id: 'same-title-block',
+        taskId: peer.instance.id,
+        title: source.title,
+        color: '',
+        start: +new Date(2026, 10, 22, 9),
+        end: +new Date(2026, 10, 22, 10),
+      },
+    );
+  }
   return { workspace, root, instance };
 }

@@ -166,11 +166,34 @@ test('single and whole-series deletion retain history, cancel linked blocks and 
     .getByRole('button', { name: 'Xóa', exact: true })
     .click();
   const choice = page.getByRole('group', { name: 'Xác nhận xóa Task' });
+  const confirm = page.getByRole('dialog', {
+    name: 'Xác nhận xóa toàn bộ chuỗi Task lặp',
+  });
+  await choice.getByRole('button', { name: 'Toàn bộ chuỗi lặp' }).click();
+  await expect(confirm).toContainText('Chuỗi chứa lần ngày 2026-11-14');
+  expect(await raw(page)).toEqual(before);
+  await page.keyboard.press('Escape');
+  await expect(confirm).toBeHidden();
+  await expect(
+    choice.getByRole('button', { name: 'Toàn bộ chuỗi lặp' }),
+  ).toBeFocused();
+  expect(await raw(page)).toEqual(before);
   await choice
     .getByRole('button', { name: 'Chỉ lần này', exact: true })
     .click();
   await expect(card(page, '2026-11-14')).toHaveCount(0);
   await expect(page.locator('.task-repeat-badge')).toHaveCount(4);
+  const once = await raw(page);
+  expect(once.planner.blocks).toEqual(
+    before.planner.blocks.map((block: { taskId: string }) =>
+      block.taskId === 'breakfast' ? { ...block, cancelled: true } : block,
+    ),
+  );
+  await page.goto('/#Lịch');
+  await page.getByLabel('Chế độ lịch').selectOption('month');
+  await expect(page.locator('.month-block')).toHaveCount(4);
+  await page.goto('/#Task');
+  await page.getByRole('button', { name: 'Tháng', exact: true }).click();
   await card(page, '2026-11-15')
     .getByRole('button', { name: 'Sửa', exact: true })
     .click();
@@ -179,6 +202,9 @@ test('single and whole-series deletion retain history, cancel linked blocks and 
     .click();
   await choice
     .getByRole('button', { name: 'Toàn bộ chuỗi lặp', exact: true })
+    .click();
+  await confirm
+    .getByRole('button', { name: 'Xác nhận xóa toàn bộ chuỗi' })
     .click();
   await expect(page.locator('.task-repeat-badge')).toHaveCount(0);
   const after = await raw(page);
@@ -200,6 +226,9 @@ test('single and whole-series deletion retain history, cancel linked blocks and 
     .click();
   await expect(page.locator('.task-repeat-badge')).toHaveCount(0);
   expect((await raw(page)).tasks).toEqual(after.tasks);
+  await page.goto('/#Lịch');
+  await page.getByLabel('Chế độ lịch').selectOption('month');
+  await expect(page.locator('.month-block')).toHaveCount(0);
 });
 test('failed paired storage write rolls back the entire series edit and retains the draft', async ({
   page,

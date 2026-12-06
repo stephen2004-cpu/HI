@@ -86,6 +86,24 @@ it('deletes one occurrence or all materialized dates/root without deleting unrel
   ).toBe(all);
   expect(tasks.some((t) => t.deletedAt)).toBe(false);
 });
+it('rejects a delete confirmation when a stale card no longer matches the current occurrence date or series ID', () => {
+  const { tasks, instance } = fixture();
+  expect(() =>
+    deleteTaskRepeat(
+      tasks,
+      { ...instance, repeatDate: '2026-11-15' },
+      'single',
+    ),
+  ).toThrow('Chưa xóa');
+  expect(() =>
+    deleteTaskRepeat(
+      tasks,
+      { ...instance, repeatSeriesId: 'another-series' },
+      'all',
+    ),
+  ).toThrow('Chưa xóa');
+  expect(tasks.some((t) => t.deletedAt)).toBe(false);
+});
 it('a durable root tombstone suppresses unseen dates from stale snapshots and keeps earlier instance tombstones immutable', () => {
   const { root, instance, tasks } = fixture();
   const rootMarker = { ...root, deletedAt: 1800000000000 };
