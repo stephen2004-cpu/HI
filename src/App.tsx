@@ -74,14 +74,31 @@ import type { ChecklistStep } from './checklist';
 import { editAllTaskRepeat, repeatSettings } from './taskRecurrence';
 import HabitTracker from './components/HabitTracker';
 import UserGuide from './components/UserGuide';
-import { validDate, loadHabits, habitOccurrence, type Habit } from './habits';
+import {
+  validDate,
+  loadHabits,
+  habitChecklist,
+  habitOccurrence,
+  type Habit,
+} from './habits';
+import {
+  editHabitChecklist,
+  editHabitTime,
+  persistHabitEdit,
+} from './habitEdits';
 import {
   generateHabitRange,
   visibleHabitBlocks,
   applyCalendarEdit,
+  refreshHabitSchedule,
 } from './recurrence';
 import { loadReviews, saveReviews, type Review } from './performance';
-import { loadPlanner, savePlanner, type Planner } from './planner';
+import {
+  loadPlanner,
+  savePlanner,
+  type Planner,
+  type TimeBlock,
+} from './planner';
 const presets = [15, 30, 60, 120, 300, 600, 900, 1500, 1800, 2700];
 export default function App() {
   const screens = [
@@ -176,12 +193,38 @@ export default function App() {
         task.deletedAt !== undefined ||
         task.repeatSeriesId !== baseline.repeatSeriesId ||
         task.repeatDate !== baseline.repeatDate ||
+        task.habitId !== baseline.habitId ||
+        task.habitDate !== baseline.habitDate ||
         root?.deletedAt !== undefined ||
         JSON.stringify(task.checklist) !== JSON.stringify(baseline.checklist)
       )
         throw Error(
           'Checklist đã thay đổi hoặc không còn tồn tại. Hủy bản nháp để xem bản mới nhất.',
         );
+      if (task.habitId && task.habitDate && scope === 'all') {
+        const { habits, error } = loadHabits();
+        const habit = habits.find((h) => h.id === task.habitId);
+        if (error || !habit || habit.deletedAt !== undefined || habit.archived)
+          throw Error('Thói quen không còn hoạt động. Chưa lưu Checklist.');
+        const next = editHabitChecklist(
+          habit,
+          task,
+          checklist,
+          stored.tasks,
+          taskProtectedIds(),
+        );
+        if (
+          !persistHabitEdit(
+            habits.map((h) => (h.id === habit.id ? next.habit : h)),
+            { tasks: next.tasks },
+          )
+        )
+          throw Error(
+            'Không lưu được Checklist của thói quen. Bản nháp được giữ để bạn thử lại.',
+          );
+        setNotice('Đã áp dụng Checklist cho lần này và các lần thói quen sau.');
+        return true;
+      }
       const edited = { ...task, ...checklistEdit(task, checklist) };
       const next =
         scope === 'all'
@@ -193,7 +236,11 @@ export default function App() {
               taskProtectedIds(),
             )
           : stored.tasks.map((t) =>
-              t.id === task.id ? { ...edited, repeatOverride: true } : t,
+              t.id === task.id
+                ? task.repeatSeriesId
+                  ? { ...edited, repeatOverride: true }
+                  : edited
+                : t,
             );
       if (!writeTaskStore(next))
         throw Error(
@@ -271,10 +318,8 @@ export default function App() {
       setNotice('Chọn ngày thực hiện hợp lệ.');
       return;
     }
-    if (
-      habit.deletedAt !== undefined ||
-      (habit.recurrence && !habitOccurrence(habit, date))
-    ) {
+    const occurrence = habitOccurrence(habit, date);
+    if (habit.deletedAt !== undefined || (habit.recurrence && !occurrence)) {
       setNotice(
         'Ngày này không thuộc lịch Habit, đang tạm dừng hoặc đã hết giới hạn lặp. Chưa tạo Task hay Time Block.',
       );
@@ -305,9 +350,10 @@ export default function App() {
         completed: false,
         habitId: habit.id,
         habitDate: date,
+        checklist: structuredClone(habitChecklist(habit, date)),
         timing: {
           mode: 'timer',
-          focusMinutes: habit.minutes,
+          focusMinutes: occurrence?.minutes ?? habit.minutes,
           focusCount: 1,
           breakMinutes: 0,
         },
@@ -320,7 +366,7 @@ export default function App() {
     if (destination === 'calendar') {
       const blockId = `habit-block:${habit.id}:${date}`,
         start =
-          habitOccurrence(habit, date)?.start ??
+          occurrence?.start ??
           new Date(
             `${date}T${habit.recurrence?.rules.at(-1)?.time ?? '09:00'}:00`,
           ).getTime();
@@ -338,7 +384,7 @@ export default function App() {
               taskId: id,
               title: habit.name,
               start,
-              end: start + habit.minutes * 60000,
+              end: occurrence?.end ?? start + habit.minutes * 60000,
               color: '',
             },
           ],
@@ -468,8 +514,56 @@ export default function App() {
     }
     if (result.blocksChanged) updatePlanner(result.planner);
   };
-  const updateCalendar = (next: Planner, groupChange?: TaskGroupChange) => {
+  const updateCalendar = (
+    next: Planner,
+    groupChange?: TaskGroupChange,
+    habitTimeChange?: TimeBlock,
+  ) => {
     const edited = applyCalendarEdit(planner, displayBlocks, next);
+    if (habitTimeChange) {
+      const { habits, error } = loadHabits();
+      const stored = readTaskStore();
+      const habit = habits.find(
+        (h) => h.id === habitTimeChange.recurringHabitId,
+      );
+      const block = edited.blocks.find((b) => b.id === habitTimeChange.id);
+      if (
+        error ||
+        stored.error ||
+        plannerState.error ||
+        !habit ||
+        !block ||
+        block.cancelled
+      )
+        throw Error(
+          'Không đọc được lần thói quen hoặc lịch lặp. Chưa đổi giờ.',
+        );
+      const changed = editHabitTime(habit, habitTimeChange, block);
+      const protectedIds = taskProtectedIds();
+      const updatedTasks = groupChange
+        ? changeTaskGroup(stored.tasks, groupChange, protectedIds)
+        : stored.tasks;
+      const updated = refreshHabitSchedule(
+        changed.habit,
+        changed.effectiveDate,
+        edited,
+        updatedTasks,
+        protectedIds,
+      );
+      if (
+        !persistHabitEdit(
+          habits.map((h) => (h.id === habit.id ? changed.habit : h)),
+          {
+            planner: updated.planner,
+            tasks: updated.tasks !== stored.tasks ? updated.tasks : undefined,
+          },
+        )
+      )
+        return false;
+      setPlannerError('');
+      setNotice('Đã lưu giờ cho lần này và các lần thói quen sau.');
+      return true;
+    }
     if (!groupChange) return updatePlanner(edited);
     const stored = readTaskStore();
     if (stored.error || plannerState.error) return false;
@@ -888,6 +982,7 @@ export default function App() {
         {screen === 'Lịch' && (
           <Calendar
             tasks={taskState.tasks}
+            habits={habitState.habits}
             {...calendarCelebrations}
             createTask={(start, end) => setCalendarSelection({ start, end })}
             planner={displayPlanner}

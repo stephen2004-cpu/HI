@@ -4,6 +4,7 @@ export default function TaskScopeChoice({
   onSingle,
   onAll,
   onCancel,
+  allLabel = 'Toàn bộ chuỗi lặp',
   busy = false,
   error = '',
   autoFocus = false,
@@ -13,6 +14,7 @@ export default function TaskScopeChoice({
   onSingle: () => void;
   onAll: () => void;
   onCancel: () => void;
+  allLabel?: string;
   busy?: boolean;
   error?: string;
   autoFocus?: boolean;
@@ -42,7 +44,7 @@ export default function TaskScopeChoice({
           disabled={busy}
           onClick={onAll}
         >
-          Toàn bộ chuỗi lặp
+          {allLabel}
         </button>
         <button
           type="button"

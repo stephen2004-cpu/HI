@@ -1,14 +1,11 @@
 import { Target, ChartNoAxesColumnIncreasing } from 'lucide-react';
 import { useState, useEffect } from 'react';
 import type { Task } from '../tasks';
-import type { ChecklistStep } from '../checklist';
+import { checklistContent, type ChecklistStep } from '../checklist';
 import { Checklist } from './TaskSetup';
 import TaskScopeChoice from './TaskScopeChoice';
 import type { Snapshot } from '../engine';
 import { reasons, totals, type Review } from '../performance';
-
-const checklistContent = (steps: ChecklistStep[]) =>
-  JSON.stringify(steps.map(({ done: _done, ...step }) => step));
 
 export default function FocusDetails({
   task,
@@ -45,8 +42,10 @@ export default function FocusDetails({
     baseline: Task;
     steps: ChecklistStep[];
   } | null>(null);
+  const habitDate = task.habitId ? task.habitDate : undefined;
+  const recurring = !!(task.repeatSeriesId || habitDate);
   const updateChecklist = (patch: Partial<Task>) => {
-    if (!task.repeatSeriesId || !patch.checklist) return change(patch);
+    if (!recurring || !patch.checklist) return change(patch);
     const previous = checklistDraft?.steps ?? task.checklist ?? [];
     if (
       !checklistDraft &&
@@ -87,12 +86,17 @@ export default function FocusDetails({
           checklistDraft ? { ...task, checklist: checklistDraft.steps } : task
         }
         change={updateChecklist}
-        draftOnly={!!task.repeatSeriesId}
+        draftOnly={recurring}
       />
       {checklistDraft && (
         <TaskScopeChoice
           name="Phạm vi lưu Checklist"
-          description={`Lưu thay đổi Checklist chỉ cho ngày ${task.repeatDate}, hay áp dụng chung cho chuỗi lặp? Các lần đã hoàn thành hoặc có lịch sử Focus giữ Checklist riêng.`}
+          description={
+            habitDate
+              ? `Lưu Checklist cho lần ngày ${habitDate} hay dùng chung cho các lần thói quen sau đó? Những lần đã ghi nhận hoặc có Checklist riêng vẫn được giữ.`
+              : `Lưu thay đổi Checklist chỉ cho ngày ${task.repeatDate}, hay áp dụng chung cho chuỗi lặp? Các lần đã hoàn thành hoặc có lịch sử Focus giữ Checklist riêng.`
+          }
+          allLabel={habitDate ? 'Áp dụng cho các lần sau' : undefined}
           onSingle={() => saveChecklist('single')}
           onAll={() => saveChecklist('all')}
           onCancel={() => setChecklistDraft(null)}

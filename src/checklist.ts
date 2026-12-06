@@ -23,6 +23,26 @@ export function checklistProgress(steps: ChecklistStep[] = []) {
   const done = steps.filter((step) => step.done).length;
   return { done, total: steps.length };
 }
+export function checklistContent(steps: ChecklistStep[] = []) {
+  return JSON.stringify(steps.map(({ done: _done, ...step }) => step));
+}
+export function validChecklist(steps: unknown): steps is ChecklistStep[] {
+  return (
+    Array.isArray(steps) &&
+    steps.every(
+      (s) =>
+        s &&
+        typeof s.id === 'string' &&
+        typeof s.text === 'string' &&
+        typeof s.done === 'boolean' &&
+        (s.documents === undefined ||
+          (Array.isArray(s.documents) &&
+            s.documents.every(validStepDocument) &&
+            new Set(s.documents.map((d: StepDocument) => d.id)).size ===
+              s.documents.length)),
+    )
+  );
+}
 export function documentURL(value: string): string | null {
   try {
     const url = new URL(value.trim());

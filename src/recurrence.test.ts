@@ -17,6 +17,7 @@ import {
   visibleHabitBlocks,
 } from './recurrence';
 import { defaultPlanner } from './planner';
+import { editHabitChecklist, editHabitTime } from './habitEdits';
 const monday = new Date(2026, 9, 26),
   now = +new Date(2026, 9, 26, 8);
 const base: Habit = {
@@ -30,6 +31,92 @@ const base: Habit = {
   logs: {},
 };
 const habit = () => setHabitSchedule(base, '2026-10-26', '18:30', monday);
+
+it('applies shared Checklist steps without their checks when a later range materializes', () => {
+  const h = habit();
+  const first = generateHabitRange(
+    [h],
+    defaultPlanner,
+    [],
+    monday,
+    new Date(2026, 10, 2),
+    new Set(),
+    now,
+  );
+  const current = first.tasks[0];
+  const peer = {
+    ...first.tasks[1],
+    habitId: 'other',
+    id: 'other',
+    checklist: [],
+  };
+  const steps = [{ id: 'a', text: 'Chuẩn bị', done: true }];
+  const edited = editHabitChecklist(
+    h,
+    current,
+    steps,
+    [...first.tasks, peer],
+    new Set(),
+    new Date(now),
+  );
+  expect(edited.tasks[0].checklist).toEqual(steps);
+  expect(edited.tasks.at(-1)).toBe(peer);
+  const later = generateHabitRange(
+    [edited.habit],
+    first.planner,
+    edited.tasks,
+    new Date(2026, 10, 2),
+    new Date(2026, 10, 9),
+    new Set(),
+    now,
+  );
+  expect(
+    later.tasks.find((t) => t.habitDate === '2026-11-02')?.checklist,
+  ).toEqual([{ id: 'a', text: 'Chuẩn bị', done: false }]);
+});
+
+it('shares new hours without changing historical rules, future repeat days or the ending', () => {
+  const h = habit();
+  const original = h.recurrence!.rules[0];
+  h.recurrence!.rules.push({
+    ...original,
+    id: 'future-rule',
+    days: [1],
+    effectiveDate: '2026-11-02',
+    ending: { type: 'date', date: '2026-11-03' },
+  });
+  const first = generateHabitRange(
+    [h],
+    defaultPlanner,
+    [],
+    monday,
+    new Date(2026, 10, 2),
+    new Set(),
+    now,
+  );
+  const block = first.planner.blocks[0];
+  const start = +new Date('2026-10-26T20:15');
+  const changed = editHabitTime(
+    h,
+    block,
+    { ...block, start, end: start + 45 * 60000 },
+    new Date(now),
+  );
+  expect(changed.effectiveDate).toBe('2026-10-27');
+  expect(habitOccurrence(changed.habit, '2026-10-26')).toEqual(
+    habitOccurrence(h, '2026-10-26'),
+  );
+  expect(habitOccurrence(changed.habit, '2026-10-28')).toMatchObject({
+    start: +new Date('2026-10-28T20:15'),
+    minutes: 45,
+  });
+  expect(habitOccurrence(changed.habit, '2026-11-02')).toMatchObject({
+    start: +new Date('2026-11-02T20:15'),
+    minutes: 45,
+  });
+  expect(habitOccurrence(changed.habit, '2026-11-04')).toBeUndefined();
+  expect(habitOccurrence(changed.habit, '2026-11-09')).toBeUndefined();
+});
 it('repeats by local weekdays across multiple weeks and months, idempotently', () => {
   const h = habit(),
     a = generateHabitRange(

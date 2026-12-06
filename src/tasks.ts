@@ -1,7 +1,7 @@
 import * as workspaceStorage from './workspaceStorage';
 import {
   checklistProgress,
-  validStepDocument,
+  validChecklist,
   type ChecklistStep,
 } from './checklist';
 import {
@@ -129,20 +129,7 @@ export function validTask(t: unknown): t is Task {
     (x.actualOutput === undefined || typeof x.actualOutput === 'string') &&
     (x.plannedStart === undefined || typeof x.plannedStart === 'string') &&
     (x.status === undefined || ['todo', 'doing', 'done'].includes(x.status)) &&
-    (x.checklist === undefined ||
-      (Array.isArray(x.checklist) &&
-        x.checklist.every(
-          (s) =>
-            s &&
-            typeof s.id === 'string' &&
-            typeof s.text === 'string' &&
-            typeof s.done === 'boolean' &&
-            (s.documents === undefined ||
-              (Array.isArray(s.documents) &&
-                s.documents.every(validStepDocument) &&
-                new Set(s.documents.map((d) => d.id)).size ===
-                  s.documents.length)),
-        ))) &&
+    (x.checklist === undefined || validChecklist(x.checklist)) &&
     (x.timing === undefined ||
       (x.timing &&
         ['timer', 'study'].includes(x.timing.mode) &&

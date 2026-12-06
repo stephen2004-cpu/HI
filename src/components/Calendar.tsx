@@ -13,7 +13,7 @@ import {
   type Task,
   type TaskGroupChange,
 } from '../tasks';
-import { localDate, validDate } from '../habits';
+import { localDate, recurrenceState, validDate, type Habit } from '../habits';
 import useCurrentTime from '../useCurrentTime';
 import { localNowPosition } from '../currentTime';
 import { SlidersHorizontal } from 'lucide-react';
@@ -48,7 +48,12 @@ type Props = {
   onRange?: (from: Date, to: Date) => void;
   recurrenceToken?: string;
   planner: Planner;
-  update: (p: Planner, groupChange?: TaskGroupChange) => boolean;
+  habits: Habit[];
+  update: (
+    p: Planner,
+    groupChange?: TaskGroupChange,
+    habitTimeChange?: TimeBlock,
+  ) => boolean;
   focusTask: (id: string, blockId?: string) => void;
   locked: boolean;
 };
@@ -73,6 +78,7 @@ export default function Calendar({
   onRange,
   recurrenceToken,
   planner,
+  habits,
   update,
   focusTask,
   locked,
@@ -110,7 +116,9 @@ export default function Calendar({
   );
   const [draft, setDraft] = useState<TimeBlock | null>(null);
   const [draftGroup, setDraftGroup] = useState<Group | null>(null);
-  const [choosingScope, setChoosingScope] = useState(false);
+  const [choosingScope, setChoosingScope] = useState<
+    'task-group' | 'habit-time' | null
+  >(null);
   const [error, setError] = useState('');
   const draftTask = tasks.find((t) => t.id === draft?.taskId);
   const chosenGroup = draftGroup ?? draftTask?.group;
@@ -241,15 +249,19 @@ export default function Calendar({
       );
     onScheduleOpened?.();
   }, [scheduleRequest?.token]);
-  const persist = (blocks: TimeBlock[], groupChange?: TaskGroupChange) => {
-    const ok = update({ ...planner, blocks }, groupChange);
+  const persist = (
+    blocks: TimeBlock[],
+    groupChange?: TaskGroupChange,
+    habitTimeChange?: TimeBlock,
+  ) => {
+    const ok = update({ ...planner, blocks }, groupChange, habitTimeChange);
     if (!ok) setError('Không lưu được lịch. Dữ liệu nhập vẫn được giữ lại.');
     return ok;
   };
   const closeDraft = () => {
     setDraft(null);
     setDraftGroup(null);
-    setChoosingScope(false);
+    setChoosingScope(null);
     setError('');
   };
   const saveDraft = (scope?: TaskGroupChange['scope']) => {
@@ -263,9 +275,29 @@ export default function Calendar({
       return;
     }
     const group = draftGroup !== draftTask?.group ? draftGroup : null;
+    const original = planner.blocks.find((b) => b.id === draft.id);
+    const habit = habits.find((h) => h.id === original?.recurringHabitId);
+    const habitTimeChange =
+      original &&
+      original.habitDate &&
+      original.taskId === draft.taskId &&
+      habit &&
+      !habit.archived &&
+      habit.deletedAt === undefined &&
+      recurrenceState(habit) === 'active' &&
+      (original.start !== draft.start || original.end !== draft.end);
+    if (scope === 'all' && choosingScope === 'habit-time' && !habitTimeChange) {
+      setError('Lịch lặp đã thay đổi. Kiểm tra lại giờ trước khi áp dụng.');
+      return;
+    }
+    if (habitTimeChange && !scope) {
+      setError('');
+      setChoosingScope('habit-time');
+      return;
+    }
     if (group && draftTask?.repeatSeriesId && !scope) {
       setError('');
-      setChoosingScope(true);
+      setChoosingScope('task-group');
       return;
     }
     try {
@@ -277,8 +309,13 @@ export default function Calendar({
         persist(
           blocks,
           group
-            ? { taskId: draft.taskId, group, scope: scope ?? 'single' }
+            ? {
+                taskId: draft.taskId,
+                group,
+                scope: habitTimeChange ? 'single' : (scope ?? 'single'),
+              }
             : undefined,
+          habitTimeChange && scope === 'all' ? original : undefined,
         )
       )
         closeDraft();
@@ -770,7 +807,7 @@ export default function Calendar({
                   onChange={(e) => {
                     setDraft({ ...draft, taskId: e.target.value });
                     setDraftGroup(null);
-                    setChoosingScope(false);
+                    setChoosingScope(null);
                     setError('');
                   }}
                 >
@@ -835,7 +872,7 @@ export default function Calendar({
                             setDraftGroup(
                               g.id === draftTask.group ? null : g.id,
                             );
-                            setChoosingScope(false);
+                            setChoosingScope(null);
                             setError('');
                           }}
                         />
@@ -905,7 +942,7 @@ export default function Calendar({
               <div className="editor-actions">
                 <button
                   className="button primary"
-                  disabled={locked || choosingScope}
+                  disabled={locked || !!choosingScope}
                 >
                   Lưu Time Block
                 </button>
@@ -942,12 +979,25 @@ export default function Calendar({
               </div>
               {choosingScope && (
                 <TaskScopeChoice
-                  name="Phạm vi chuyển nhóm Task lặp"
-                  description="Chọn phạm vi đổi nhóm ưu tiên. Khung giờ và màu riêng áp dụng cho Time Block đang mở."
+                  name={
+                    choosingScope === 'habit-time'
+                      ? 'Phạm vi đổi giờ thói quen'
+                      : 'Phạm vi chuyển nhóm Task lặp'
+                  }
+                  description={
+                    choosingScope === 'habit-time'
+                      ? 'Áp dụng giờ bắt đầu và thời lượng cho riêng lần này hoặc cả các lần sau theo lịch. Đổi ngày, màu và nhóm ưu tiên chỉ áp dụng cho Time Block đang mở.'
+                      : 'Chọn phạm vi đổi nhóm ưu tiên. Khung giờ và màu riêng áp dụng cho Time Block đang mở.'
+                  }
+                  allLabel={
+                    choosingScope === 'habit-time'
+                      ? 'Áp dụng cho các lần sau'
+                      : undefined
+                  }
                   onSingle={() => saveDraft('single')}
                   onAll={() => saveDraft('all')}
                   onCancel={() => {
-                    setChoosingScope(false);
+                    setChoosingScope(null);
                     setError('');
                   }}
                   error={error}

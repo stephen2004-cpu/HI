@@ -1,4 +1,5 @@
 import * as workspaceStorage from './workspaceStorage';
+import { validChecklist, type ChecklistStep } from './checklist';
 import { addDays, dayStart, weekStart } from './planner';
 import {
   allowedByEnding,
@@ -13,6 +14,7 @@ export type Habit = {
   deletedHistory?: boolean;
   resumeAfterArchive?: boolean;
   recurrence?: HabitRecurrence;
+  checklistRules?: { effectiveDate: string; steps: ChecklistStep[] }[];
   id: string;
   name: string;
   category: string;
@@ -29,6 +31,11 @@ export function validDate(s: string) {
   if (!/^\d{4}-\d{2}-\d{2}$/.test(s)) return false;
   const d = new Date(`${s}T12:00:00`);
   return Number.isFinite(+d) && localDate(d) === s;
+}
+export function habitChecklist(habit: Habit, date: string) {
+  return habit.checklistRules
+    ?.filter((rule) => rule.effectiveDate <= date)
+    .at(-1)?.steps;
 }
 export function loadHabits(): { habits: Habit[]; error: boolean } {
   try {
@@ -315,6 +322,16 @@ export function validHabit(h: Habit) {
     (h.resumeAfterArchive === undefined ||
       typeof h.resumeAfterArchive === 'boolean') &&
     (h.recurrence === undefined || validRecurrence(h.recurrence)) &&
+    (h.checklistRules === undefined ||
+      (Array.isArray(h.checklistRules) &&
+        h.checklistRules.every(
+          (rule, index, rules) =>
+            !!rule &&
+            validDate(rule.effectiveDate) &&
+            (!index || rules[index - 1].effectiveDate < rule.effectiveDate) &&
+            validChecklist(rule.steps) &&
+            rule.steps.every((step) => !step.done),
+        ))) &&
     h.logs &&
     typeof h.logs === 'object' &&
     !Array.isArray(h.logs) &&

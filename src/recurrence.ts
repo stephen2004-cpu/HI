@@ -1,9 +1,84 @@
-import { habitOccurrence, localDate, type Habit } from './habits';
+import {
+  habitChecklist,
+  habitOccurrence,
+  localDate,
+  type Habit,
+} from './habits';
 import { addDays, dayStart, type Planner, type TimeBlock } from './planner';
 import type { Task } from './tasks';
 export const habitTaskId = (id: string, date: string) => `habit:${id}:${date}`;
 export const habitBlockId = (id: string, date: string) =>
   `habit-block:${id}:${date}`;
+
+function refreshHabitOccurrence(
+  habit: Habit,
+  block: TimeBlock,
+  task: Task,
+  occurrence: NonNullable<ReturnType<typeof habitOccurrence>>,
+  protectedIds: Set<string>,
+  now: number,
+) {
+  if (
+    block.recurringHabitId !== habit.id ||
+    block.cancelled ||
+    block.habitOverride ||
+    block.start < now ||
+    task.deletedAt !== undefined ||
+    task.completed ||
+    protectedIds.has(task.id) ||
+    habit.logs[task.habitDate ?? ''] === 'done' ||
+    (block.start === occurrence.start && block.end === occurrence.end)
+  )
+    return null;
+  const timing = task.timing;
+  const usesBlockDuration =
+    timing?.mode === 'timer' &&
+    timing.focusCount === 1 &&
+    timing.breakMinutes === 0 &&
+    timing.focusMinutes === (block.end - block.start) / 60000;
+  return {
+    block: { ...block, start: occurrence.start, end: occurrence.end },
+    task: usesBlockDuration
+      ? { ...task, timing: { ...timing, focusMinutes: occurrence.minutes } }
+      : task,
+  };
+}
+
+export function refreshHabitSchedule(
+  habit: Habit,
+  effectiveDate: string,
+  planner: Planner,
+  tasks: Task[],
+  protectedIds: Set<string>,
+  now = Date.now(),
+) {
+  const tasksById = new Map(tasks.map((t) => [t.id, t]));
+  const changedTasks = new Map<string, Task>();
+  const blocks = planner.blocks.map((block) => {
+    if (
+      block.recurringHabitId !== habit.id ||
+      !block.habitDate ||
+      block.habitDate < effectiveDate
+    )
+      return block;
+    const task = tasksById.get(block.taskId);
+    if (task?.habitId !== habit.id || task.habitDate !== block.habitDate)
+      return block;
+    const occurrence = habitOccurrence(habit, block.habitDate);
+    const updated =
+      occurrence &&
+      refreshHabitOccurrence(habit, block, task, occurrence, protectedIds, now);
+    if (!updated) return block;
+    if (updated.task !== task) changedTasks.set(task.id, updated.task);
+    return updated.block;
+  });
+  return {
+    planner: { ...planner, blocks },
+    tasks: changedTasks.size
+      ? tasks.map((t) => changedTasks.get(t.id) ?? t)
+      : tasks,
+  };
+}
 export function generateHabitRange(
   habits: Habit[],
   planner: Planner,
@@ -40,11 +115,6 @@ export function generateHabitRange(
       // A retained Calendar block whose source Task was explicitly deleted is
       // historical evidence, not permission to recreate that Task on filtering.
       if (existing && !existingTask) continue;
-      const protectedInstance =
-        protectedTaskIds.has(taskId) ||
-        existingTask?.completed ||
-        h.logs[date] === 'done' ||
-        (!!existing && existing.start < now);
       if (!nextTasks.some((t) => t.id === taskId)) {
         nextTasks.push({
           id: taskId,
@@ -55,6 +125,7 @@ export function generateHabitRange(
           completed: false,
           habitId: h.id,
           habitDate: date,
+          checklist: structuredClone(habitChecklist(h, date)),
           timing: {
             mode: 'timer',
             focusMinutes: occurrence.minutes,
@@ -76,34 +147,21 @@ export function generateHabitRange(
           habitDate: date,
         });
         blocksChanged = true;
-      } else if (
-        existing.recurringHabitId &&
-        !existing.habitOverride &&
-        !protectedInstance &&
-        (existing.start !== occurrence.start || existing.end !== occurrence.end)
-      ) {
-        blocks[index] = {
-          ...existing,
-          start: occurrence.start,
-          end: occurrence.end,
-        };
+      } else if (existingTask) {
+        const updated = refreshHabitOccurrence(
+          h,
+          existing,
+          existingTask,
+          occurrence,
+          protectedTaskIds,
+          now,
+        );
+        if (!updated) continue;
+        blocks[index] = updated.block;
         blocksChanged = true;
-        const ti = nextTasks.findIndex((t) => t.id === taskId);
-        if (
-          ti >= 0 &&
-          nextTasks[ti].timing?.mode === 'timer' &&
-          nextTasks[ti].timing?.focusMinutes ===
-            (existing.end - existing.start) / 60000
-        ) {
-          nextTasks[ti] = {
-            ...nextTasks[ti],
-            timing: {
-              mode: 'timer',
-              focusMinutes: occurrence.minutes,
-              focusCount: 1,
-              breakMinutes: 0,
-            },
-          };
+        if (updated.task !== existingTask) {
+          const ti = nextTasks.indexOf(existingTask);
+          nextTasks[ti] = updated.task;
           tasksChanged = true;
         }
       }

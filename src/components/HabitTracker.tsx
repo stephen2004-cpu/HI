@@ -220,11 +220,13 @@ export default function HabitTracker({
         onSubmit={(e) => {
           e.preventDefault();
           if (!draft.name.trim() || !draft.days.length) return;
+          const current = habits.find((h) => h.id === editing);
           let h: Habit = {
             ...draft,
             name: draft.name.trim(),
             id: editing ?? crypto.randomUUID(),
-            logs: habits.find((h) => h.id === editing)?.logs ?? {},
+            logs: current?.logs ?? {},
+            checklistRules: current?.checklistRules,
           };
           const ending: HabitEnding | undefined =
             endingType === 'count'
