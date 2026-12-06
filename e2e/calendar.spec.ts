@@ -75,15 +75,51 @@ test('calendar first navigation, manual scheduling, edit, colors, restore and re
   await page
     .getByRole('button', { name: 'Sửa lịch Lập trình lịch', exact: true })
     .click();
+  const colors = dialog.getByRole('group', { name: 'Màu Time Block' });
+  const autoColor = colors.getByRole('radio', { name: 'Theo nhóm ưu tiên' });
+  const red = colors.getByRole('radio', { name: 'Đỏ', exact: true });
+  await expect(autoColor).toBeChecked();
+  await red.check();
   await dialog.getByLabel('Kết thúc', { exact: true }).fill('2026-10-26T08:00');
   await dialog
     .getByRole('button', { name: 'Lưu Time Block', exact: true })
     .click();
   await expect(dialog.getByRole('alert')).toContainText('sau giờ bắt đầu');
+  await expect(red).toBeChecked();
   await dialog.getByLabel('Kết thúc', { exact: true }).fill('2026-10-26T11:00');
   await dialog
     .getByRole('button', { name: 'Lưu Time Block', exact: true })
     .click();
+  await expect(page.locator('.time-block')).toHaveCSS(
+    'background-color',
+    'rgb(248, 113, 113)',
+  );
+  await expect(page.locator('.time-block .priority-tag')).toHaveText(
+    'Lên lịch',
+  );
+  await page.reload();
+  await expect(page.locator('.time-block')).toHaveCSS(
+    'background-color',
+    'rgb(248, 113, 113)',
+  );
+  await page.getByLabel('Chế độ lịch').selectOption('month');
+  await expect(page.locator('.month-block')).toHaveCSS(
+    'border-left-color',
+    'rgb(248, 113, 113)',
+  );
+  await page.getByRole('button', { name: '26/10', exact: true }).click();
+  await page
+    .getByRole('button', { name: 'Sửa lịch Lập trình lịch', exact: true })
+    .click();
+  await expect(red).toBeChecked();
+  await autoColor.check();
+  await dialog
+    .getByRole('button', { name: 'Lưu Time Block', exact: true })
+    .click();
+  await expect(page.locator('.time-block')).toHaveCSS(
+    'background-color',
+    'rgb(251, 191, 36)',
+  );
   await page
     .getByRole('navigation')
     .getByRole('button', { name: 'Tổng quan', exact: true })

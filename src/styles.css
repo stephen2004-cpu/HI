@@ -1718,6 +1718,13 @@ footer p {
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 8px;
 }
+.block-colors {
+  margin-top: 14px;
+}
+.block-color-options {
+  display: flex;
+  flex-wrap: wrap;
+}
 .block-priority-options label {
   position: relative;
   display: flex;

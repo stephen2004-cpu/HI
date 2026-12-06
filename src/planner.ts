@@ -14,8 +14,9 @@ export type TimeBlock = {
   title: string;
   start: number;
   end: number;
-  /** Legacy value retained for existing workspace data. Display colors come from the linked Task. */
+  /** Legacy value retained for older workspaces. */
   color: string;
+  displayColor?: string;
 };
 export type Preferences = { weekStart: 0 | 1; blockMinutes: number };
 export type Planner = {
@@ -48,7 +49,10 @@ export const validBlock = (b: TimeBlock) =>
   Number.isFinite(b.end) &&
   b.start >= 0 &&
   b.end > b.start &&
-  (b.color === '' || /^#[a-f\d]{6}$/i.test(b.color));
+  (b.color === '' || /^#[a-f\d]{6}$/i.test(b.color)) &&
+  (b.displayColor === undefined ||
+    (typeof b.displayColor === 'string' &&
+      /^#[a-f\d]{6}$/i.test(b.displayColor)));
 export function loadPlanner(): { data: Planner; error: boolean } {
   try {
     const raw = workspaceStorage.getItem(PLANNER_KEY);
@@ -94,6 +98,7 @@ export function dateInput(ms: number): string {
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}T${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
 }
 export function blockColor(block: TimeBlock, tasks: Task[]): string {
+  if (block.displayColor) return block.displayColor;
   const t = tasks.find((t) => t.id === block.taskId);
   return groups.find((g) => g.id === (t?.group ?? 'schedule'))!.color;
 }

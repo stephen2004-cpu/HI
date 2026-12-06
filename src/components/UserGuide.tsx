@@ -27,7 +27,7 @@ const sections = [
       'Dùng Hôm nay hoặc các nút mũi tên để chuyển nhanh. Mở Tùy chọn lịch để chọn ngày cụ thể hoặc lọc theo trạng thái Task.',
       'Nhấn ＋ Time Block hoặc nhấn một ô giờ, chọn Task và nhập giờ bắt đầu, kết thúc rồi lưu.',
       'Kéo Time Block để đổi ngày, giờ hoặc kéo cạnh dưới để đổi thời lượng. Nhấn nút sửa để nhập giờ chính xác và chọn nhóm ưu tiên cho Task liên kết.',
-      'Nhấn Time Block của Task để mở Focus cho việc đó. Planned Time được tính từ thời lượng đã lên lịch; màu của block theo Task.',
+      'Nhấn Time Block của Task để mở Focus. Planned Time được tính từ thời lượng đã lên lịch. Khi sửa block, chọn Màu Time Block để đánh dấu riêng hoặc chọn Theo nhóm ưu tiên để dùng màu của Task.',
     ],
   },
   {

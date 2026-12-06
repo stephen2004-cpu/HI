@@ -103,6 +103,31 @@ test('timed Task repeats create and synchronize four blocks on desktop/mobile, p
   expect(await local(q, user)).toEqual(original);
   await q.reload();
   await expect.poll(() => local(q, user)).toEqual(original);
+  await p.goto('/#Lịch');
+  await p.getByLabel('Chế độ lịch').selectOption('day');
+  await p.getByLabel('Tùy chọn lịch', { exact: true }).click();
+  await p.getByLabel('Chọn ngày', { exact: true }).fill('2026-11-06');
+  await p.getByLabel('Tùy chọn lịch', { exact: true }).click();
+  await p
+    .getByRole('button', { name: 'Sửa lịch Học VNR', exact: true })
+    .click();
+  const colorDialog = p.getByRole('dialog', {
+    name: 'Time Block',
+    exact: true,
+  });
+  await colorDialog.getByRole('radio', { name: 'Đỏ', exact: true }).check();
+  await colorDialog
+    .getByRole('button', { name: 'Lưu Time Block', exact: true })
+    .click();
+  await expect
+    .poll(() => local(q, user), { timeout: 15000 })
+    .toEqual(
+      original.map((block: { id: string }) =>
+        block.id === original[1].id
+          ? { ...block, displayColor: '#f87171' }
+          : block,
+      ),
+    );
   await p.goto('/#Task');
   await p.getByRole('button', { name: 'Tuần', exact: true }).click();
   await p.locator('input[type="date"]').first().fill('2026-11-03');
@@ -131,6 +156,10 @@ test('timed Task repeats create and synchronize four blocks on desktop/mobile, p
   let b = await local(q, user);
   expect(b).toHaveLength(4);
   expect(b[0]).toEqual(original[0]);
+  expect(
+    b.find((block: { id: string }) => block.id === original[1].id)
+      ?.displayColor,
+  ).toBe('#f87171');
   expect(b[2]).toEqual(original[2]);
   await row.getByRole('button', { name: 'Xóa', exact: true }).click();
   await p

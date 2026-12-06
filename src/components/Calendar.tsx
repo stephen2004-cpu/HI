@@ -48,6 +48,14 @@ type Props = {
 };
 const shortDate = (d: Date) =>
   `${String(d.getDate()).padStart(2, '0')}/${String(d.getMonth() + 1).padStart(2, '0')}`;
+const blockColors = [
+  { label: 'Theo nhóm ưu tiên', value: undefined },
+  { label: 'Đỏ', value: '#f87171' },
+  { label: 'Cam', value: '#fb923c' },
+  { label: 'Xanh lá', value: '#4ade80' },
+  { label: 'Xanh dương', value: '#60a5fa' },
+  { label: 'Tím', value: '#c4b5fd' },
+];
 export default function Calendar({
   tasks,
   createTask,
@@ -423,7 +431,12 @@ export default function Calendar({
                     <button
                       className={`month-block ${isCompleted(b.taskId) ? 'task-completed' : ''}`}
                       key={b.id}
-                      style={{ borderLeftColor: blockColor(b, tasks) }}
+                      style={{
+                        borderLeftColor: blockColor(b, tasks),
+                        backgroundColor: b.displayColor
+                          ? `color-mix(in srgb, ${b.displayColor} 24%, var(--raised))`
+                          : undefined,
+                      }}
                       onClick={() => {
                         focusTask(b.taskId, b.id);
                       }}
@@ -804,6 +817,50 @@ export default function Calendar({
                   </div>
                 </fieldset>
               )}
+              <fieldset
+                className="block-priority block-colors"
+                disabled={locked}
+              >
+                <legend>Màu Time Block</legend>
+                <div className="block-priority-options block-color-options">
+                  {blockColors.map(({ label, value }) => (
+                    <label
+                      key={label}
+                      style={
+                        {
+                          '--priority-color':
+                            value ??
+                            groups.find(
+                              (g) => g.id === (chosenGroup ?? 'schedule'),
+                            )!.color,
+                        } as CSSProperties
+                      }
+                    >
+                      <input
+                        type="radio"
+                        name="time-block-color"
+                        checked={draft.displayColor === value}
+                        onChange={() =>
+                          setDraft({ ...draft, displayColor: value })
+                        }
+                      />
+                      <span
+                        className="block-priority-swatch"
+                        aria-hidden="true"
+                      />
+                      <span>{label}</span>
+                      {draft.displayColor === value && (
+                        <span
+                          className="block-priority-check"
+                          aria-hidden="true"
+                        >
+                          ✓
+                        </span>
+                      )}
+                    </label>
+                  ))}
+                </div>
+              </fieldset>
               {error && !choosingScope && <p role="alert">{error}</p>}
               <div className="editor-actions">
                 <button
@@ -846,7 +903,7 @@ export default function Calendar({
               {choosingScope && (
                 <TaskScopeChoice
                   name="Phạm vi chuyển nhóm Task lặp"
-                  description="Chọn phạm vi đổi nhóm ưu tiên. Khung giờ chỉnh trong biểu mẫu áp dụng cho lần đang mở."
+                  description="Chọn phạm vi đổi nhóm ưu tiên. Khung giờ và màu riêng áp dụng cho Time Block đang mở."
                   onSingle={() => saveDraft('single')}
                   onAll={() => saveDraft('all')}
                   onCancel={() => {
