@@ -4,6 +4,7 @@ import { defaultPlanner, validBlock, type Planner } from './planner';
 import { validHabit, mergeHabitDeletions, type Habit } from './habits';
 import { validReview, type Review } from './performance';
 import { documentKeys, scopedKey } from './workspaceStorage';
+import { emptyFlashcards, validFlashcards } from './flashcards';
 export type Workspace = {
   timer: Saved;
   tasks: { version: 1; tasks: Task[] };
@@ -38,6 +39,8 @@ export function validWorkspace(x: unknown): x is Workspace {
       Number.isInteger(w.planner.preferences.blockMinutes) &&
       w.planner.preferences.blockMinutes >= 15 &&
       w.planner.preferences.blockMinutes <= 1440 &&
+      (w.planner.preferences.flashcards === undefined ||
+        validFlashcards(w.planner.preferences.flashcards)) &&
       w.habits.version === 1 &&
       Array.isArray(w.habits.habits) &&
       w.habits.habits.every(validHabit) &&
@@ -106,6 +109,21 @@ export function mergeGuest(account: Workspace, guest: Workspace): Workspace {
   const merge = <T>(a: T[], b: T[], key: (x: T) => string) => [
     ...new Map([...b, ...a].map((x) => [key(x), x])).values(),
   ];
+  const accountCards = account.planner.preferences.flashcards;
+  const guestCards = guest.planner.preferences.flashcards;
+  const accountLibrary = accountCards ?? emptyFlashcards;
+  const flashcards = guestCards
+    ? {
+        version: 1 as const,
+        decks: merge(accountLibrary.decks, guestCards.decks, (deck) => deck.id),
+        cards: merge(accountLibrary.cards, guestCards.cards, (card) => card.id),
+        reviews: merge(
+          accountLibrary.reviews,
+          guestCards.reviews,
+          (review) => review.id,
+        ),
+      }
+    : accountCards;
   const empty =
     account.tasks.tasks.length === 0 &&
     account.timer.snapshot.history.length === 0 &&
@@ -141,6 +159,10 @@ export function mergeGuest(account: Workspace, guest: Workspace): Workspace {
     planner: {
       ...account.planner,
       blocks: merge(account.planner.blocks, guest.planner.blocks, (b) => b.id),
+      preferences: {
+        ...account.planner.preferences,
+        ...(flashcards && { flashcards }),
+      },
     },
     habits: {
       version: 1,

@@ -1,6 +1,7 @@
 import * as workspaceStorage from './workspaceStorage';
 import type { Task } from './tasks';
 import { groups } from './tasks';
+import { validFlashcards, type FlashLibrary } from './flashcards';
 export type TimeBlock = {
   automaticTaskId?: string;
   recurringTaskId?: string;
@@ -18,7 +19,11 @@ export type TimeBlock = {
   color: string;
   displayColor?: string;
 };
-export type Preferences = { weekStart: 0 | 1; blockMinutes: number };
+export type Preferences = {
+  weekStart: 0 | 1;
+  blockMinutes: number;
+  flashcards?: FlashLibrary;
+};
 export type Planner = {
   version: 1;
   blocks: TimeBlock[];
@@ -66,7 +71,9 @@ export function loadPlanner(): { data: Planner; error: boolean } {
       ![0, 1].includes(x.preferences.weekStart) ||
       !Number.isInteger(x.preferences.blockMinutes) ||
       x.preferences.blockMinutes < 15 ||
-      x.preferences.blockMinutes > 1440
+      x.preferences.blockMinutes > 1440 ||
+      (x.preferences.flashcards !== undefined &&
+        !validFlashcards(x.preferences.flashcards))
     )
       throw Error('Invalid planner');
     return { data: x, error: false };

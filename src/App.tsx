@@ -100,6 +100,10 @@ import {
   type TimeBlock,
 } from './planner';
 import { workspaceUser } from './workspaceStorage';
+import { emptyFlashcards, validFlashcards } from './flashcards';
+import { createFlashHabit, scheduleFlashReview } from './flashcardIntegrations';
+const SpeakLab = lazy(() => import('./components/SpeakLab'));
+const Flashcards = lazy(() => import('./components/Flashcards'));
 const LifeMap = lazy(() => import('./components/LifeMap'));
 const presets = [15, 30, 60, 120, 300, 600, 900, 1500, 1800, 2700];
 export default function App() {
@@ -109,6 +113,8 @@ export default function App() {
     'Thói quen',
     'Focus',
     'Life Map',
+    'Speak Lab',
+    'Flashcard',
     'Tổng quan',
     'Cài đặt',
   ];
@@ -128,6 +134,7 @@ export default function App() {
     window.addEventListener('lbd-habits-updated', refresh);
     return () => window.removeEventListener('lbd-habits-updated', refresh);
   }, []);
+  const [flashDeckRequest, setFlashDeckRequest] = useState<{ id: string }>();
   const [calendarDate, setCalendarDate] = useState('');
   const [calendarSelection, setCalendarSelection] = useState<{
     start: number;
@@ -303,7 +310,24 @@ export default function App() {
     setPlannerError('');
     return true;
   };
+  const openFlashDeck = (id: string) => {
+    if (
+      !loadPlanner().data.preferences.flashcards?.decks.some(
+        (deck) => deck.id === id,
+      )
+    ) {
+      setNotice('Deck liên kết không còn trong workspace.');
+      return false;
+    }
+    setFlashDeckRequest({ id });
+    navigate('Flashcard');
+    return true;
+  };
   const focusTask = (id: string, blockId?: string) => {
+    const flashDeck = readTasks().tasks.find(
+      (task) => task.id === id,
+    )?.flashDeckId;
+    if (flashDeck && openFlashDeck(flashDeck)) return;
     if (dataRef.current.snapshot.run) {
       setNotice('Đang có phiên Focus; hãy kết thúc phiên trước khi đổi Task.');
       navigate('Focus');
@@ -895,7 +919,8 @@ export default function App() {
     }
   };
   const onCalendar = screen === 'Lịch';
-  const fixedWorkspace = onCalendar || screen === 'Life Map';
+  const fixedWorkspace =
+    onCalendar || ['Life Map', 'Flashcard', 'Speak Lab'].includes(screen);
   const navigation = (
     <nav className="app-nav" aria-label="Điều hướng chính">
       {screens.map((item) => (
@@ -1042,7 +1067,52 @@ export default function App() {
         {screen === 'Thói quen' && <HabitTracker connect={connectHabit} />}
         {screen === 'Life Map' && (
           <Suspense fallback={<p role="status">Đang mở Life Map…</p>}>
-            <LifeMap scope={workspaceUser() ?? 'guest'} />
+            <LifeMap
+              scope={workspaceUser() ?? 'guest'}
+              openDeck={openFlashDeck}
+            />
+          </Suspense>
+        )}
+        {screen === 'Speak Lab' && (
+          <Suspense fallback={<p role="status">Đang mở Speak Lab…</p>}>
+            <SpeakLab scope={workspaceUser() ?? 'guest'} />
+          </Suspense>
+        )}
+        {screen === 'Flashcard' && (
+          <Suspense fallback={<p role="status">Đang mở Flashcard…</p>}>
+            <Flashcards
+              scope={workspaceUser() ?? 'guest'}
+              library={planner.preferences.flashcards ?? emptyFlashcards}
+              request={flashDeckRequest}
+              update={(change) => {
+                const latest = loadPlanner();
+                if (latest.error) return false;
+                const flashcards = change(
+                  latest.data.preferences.flashcards ?? emptyFlashcards,
+                );
+                return (
+                  validFlashcards(flashcards) &&
+                  updatePlanner({
+                    ...latest.data,
+                    preferences: { ...latest.data.preferences, flashcards },
+                  })
+                );
+              }}
+              schedule={(deck, time, minutes) => {
+                const date = scheduleFlashReview(deck, time, minutes);
+                setCalendarDate(date);
+                navigate('Lịch');
+              }}
+              habit={(deck, time, minutes) => {
+                const created = createFlashHabit(deck, time, minutes);
+                setNotice(
+                  created
+                    ? 'Đã tạo Habit ôn tập.'
+                    : 'Habit ôn tập đã có trong danh sách.',
+                );
+                navigate('Thói quen');
+              }}
+            />
           </Suspense>
         )}
         {screen === 'Tổng quan' && (

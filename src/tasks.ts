@@ -50,6 +50,7 @@ export type Task = {
   repeatOverride?: boolean;
   deletedAt?: number;
   habitId?: string;
+  flashDeckId?: string;
   habitDate?: string;
   checklist?: ChecklistStep[];
   expectedOutput?: string;
@@ -124,6 +125,7 @@ export function validTask(t: unknown): t is Task {
     groups.some((g) => g.id === x.group) &&
     (x.color === '' || /^#[0-9a-f]{6}$/i.test(x.color)) &&
     typeof x.completed === 'boolean' &&
+    (x.flashDeckId === undefined || typeof x.flashDeckId === 'string') &&
     (x.completedByChecklist === undefined || x.completedByChecklist === true) &&
     (x.expectedOutput === undefined || typeof x.expectedOutput === 'string') &&
     (x.actualOutput === undefined || typeof x.actualOutput === 'string') &&

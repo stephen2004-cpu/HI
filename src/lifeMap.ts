@@ -6,6 +6,7 @@ export type MapNode = MapPoint & {
   id: string;
   title: string;
   note: string;
+  flashDeckId?: string;
   color: MapColor;
   icon?: MapIcon;
   parent?: string;

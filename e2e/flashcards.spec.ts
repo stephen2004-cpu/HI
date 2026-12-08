@@ -1,0 +1,174 @@
+import { expect, test, type Page } from '@playwright/test';
+
+const png = Buffer.from(
+  'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+a5xUAAAAASUVORK5CYII=',
+  'base64',
+);
+const today = new Date(2026, 11, 9, 12);
+const readPlanner = (page: Page) =>
+  page.evaluate(() =>
+    JSON.parse(localStorage.getItem('lbd-focus-v2-planner')!),
+  );
+
+async function deck(page: Page, name: string) {
+  await page.goto('/#Flashcard');
+  await page.getByRole('button', { name: 'Tạo Deck' }).click();
+  await page.getByLabel('Tên Deck').fill(name);
+  await page.getByLabel('Chủ đề', { exact: true }).fill('Từ vựng');
+  await page.getByRole('button', { name: 'Lưu Deck' }).click();
+}
+
+test('creates a formatted card with an image and saves real SM-2 review after reload', async ({
+  page,
+}) => {
+  await page.clock.setSystemTime(today);
+  await deck(page, 'Tiếng Anh');
+  await page.getByRole('button', { name: 'Thêm thẻ' }).click();
+  await page
+    .getByRole('textbox', { name: 'Front (Mặt trước)', exact: true })
+    .fill('What does **learn** mean?');
+  await page
+    .getByRole('textbox', { name: 'Back (Mặt sau)', exact: true })
+    .fill('Học');
+  await page
+    .getByLabel('Thêm ảnh Back (Mặt sau)')
+    .setInputFiles({ name: 'learn.png', mimeType: 'image/png', buffer: png });
+  await expect(page.getByAltText('Ảnh Back (Mặt sau)')).toBeVisible();
+  await page.getByRole('button', { name: 'Xem mặt sau' }).click();
+  await expect(page.getByAltText('Hình minh họa mặt sau')).toBeVisible();
+  await page.getByRole('button', { name: 'Lưu thẻ' }).click();
+  await page.getByRole('button', { name: /Bắt đầu ôn tập/ }).click();
+  await expect(
+    page.getByRole('button', { name: 'Nhớ 1 ngày', exact: true }),
+  ).toBeDisabled();
+  await expect(page.locator('.flash-study-card strong')).toHaveText('learn');
+  await expect(
+    page.locator('.flash-study-card').getByText('Học', { exact: true }),
+  ).toHaveCount(0);
+  await page.getByRole('button', { name: 'Xem đáp án' }).click();
+  await expect(page.getByAltText('Hình minh họa đáp án')).toBeVisible();
+  await page.getByRole('button', { name: 'Nhớ 1 ngày', exact: true }).click();
+  await page.getByRole('button', { name: 'Về Dashboard' }).click();
+  await page.reload();
+  await expect(
+    page.getByRole('button', { name: /Bắt đầu ôn tập/ }),
+  ).toBeDisabled();
+  await page.getByRole('button', { name: '7 ngày tới' }).click();
+  await expect(
+    page.getByRole('listitem').filter({ hasText: '10/12' }),
+  ).toContainText('1');
+  await page.getByRole('button', { name: 'Lịch sử ôn' }).click();
+  await expect(page.getByText('Ôn lại 10/12 · 1 ngày')).toBeVisible();
+  await page.clock.setSystemTime(new Date(2026, 11, 10, 12));
+  await page.reload();
+  await expect(
+    page.getByRole('button', { name: /Bắt đầu ôn tập \(1 thẻ\)/ }),
+  ).toBeEnabled();
+  expect(
+    await page.evaluate(
+      () => document.documentElement.scrollWidth <= innerWidth,
+    ),
+  ).toBe(true);
+});
+
+test('reuses Calendar, Habit and Life Map links without duplicates', async ({
+  page,
+}) => {
+  await page.clock.setSystemTime(today);
+  await deck(page, 'Toán');
+  for (let i = 0; i < 2; i++) {
+    await page.getByRole('button', { name: 'Lên lịch ôn' }).click();
+    await page.getByLabel('Ngày giờ ôn').fill(`2026-12-09T${13 + i}:00`);
+    await page.getByRole('button', { name: 'Lưu lịch ôn' }).click();
+    await expect(
+      page
+        .getByRole('navigation', { name: 'Điều hướng chính' })
+        .getByRole('button', { name: 'Lịch', exact: true }),
+    ).toHaveAttribute('aria-current', 'page');
+    await page.goto('/#Flashcard');
+    await page.getByRole('button', { name: /Toán.*Từ vựng/ }).click();
+  }
+  const planner = await readPlanner(page);
+  expect(
+    planner.blocks.filter(
+      (block: { title: string }) => block.title === 'Ôn Toán',
+    ),
+  ).toHaveLength(1);
+  for (let i = 0; i < 2; i++) {
+    await page.getByRole('button', { name: 'Tạo Habit' }).click();
+    await page.getByRole('button', { name: 'Lưu Habit' }).click();
+    await expect(
+      page
+        .getByRole('navigation', { name: 'Điều hướng chính' })
+        .getByRole('button', { name: 'Thói quen', exact: true }),
+    ).toHaveAttribute('aria-current', 'page');
+    await page.goto('/#Flashcard');
+    await page.getByRole('button', { name: /Toán.*Từ vựng/ }).click();
+  }
+  expect(
+    await page.evaluate(
+      () =>
+        JSON.parse(localStorage.getItem('lbd-focus-v2-habits')!).habits.filter(
+          (habit: { name: string }) => habit.name === 'Ôn Toán',
+        ).length,
+    ),
+  ).toBe(1);
+  for (let i = 0; i < 2; i++) {
+    await page.getByRole('button', { name: 'Gắn Life Map' }).click();
+    await page.getByRole('button', { name: 'Gắn Deck' }).click();
+    await expect(
+      page.getByRole('status').filter({ hasText: 'Đã gắn Deck' }),
+    ).toBeVisible();
+  }
+  await page.goto('/#Life%20Map');
+  const node = page.getByRole('button', { name: 'Toán', exact: true });
+  await expect(node).toHaveCount(1);
+  await node.click();
+  await page.getByRole('button', { name: 'Mở Deck', exact: true }).click();
+  await expect(
+    page.getByRole('heading', { name: 'Toán', exact: true }),
+  ).toBeVisible();
+});
+
+test('edits and deletes cards and Decks by ID while preserving review history', async ({
+  page,
+}) => {
+  await deck(page, 'Deck cần sửa');
+  await page.getByRole('button', { name: 'Sửa Deck' }).click();
+  await page.getByLabel('Tên Deck').fill('Deck đã sửa');
+  await page.getByLabel('Chủ đề', { exact: true }).fill('Toán');
+  await page.getByRole('button', { name: 'Lưu Deck' }).click();
+  await page.getByRole('button', { name: 'Thêm thẻ' }).click();
+  await page
+    .getByRole('textbox', { name: 'Front (Mặt trước)', exact: true })
+    .fill('Câu hỏi');
+  await page
+    .getByRole('textbox', { name: 'Back (Mặt sau)', exact: true })
+    .fill('Đáp án');
+  await page.getByRole('button', { name: 'Lưu thẻ' }).click();
+  await page
+    .getByRole('button', { name: 'Sửa thẻ Câu hỏi', exact: true })
+    .click();
+  await page
+    .getByRole('textbox', { name: 'Back (Mặt sau)', exact: true })
+    .fill('Đáp án đã cập nhật');
+  await page.getByRole('button', { name: 'Lưu thẻ' }).click();
+  await page.getByRole('button', { name: /Bắt đầu ôn tập/ }).click();
+  await page.getByRole('button', { name: 'Xem đáp án' }).click();
+  await expect(
+    page.getByText('Đáp án đã cập nhật', { exact: true }),
+  ).toBeVisible();
+  await page.getByRole('button', { name: 'Khó 1 ngày', exact: true }).click();
+  await page.getByRole('button', { name: 'Về Dashboard' }).click();
+  page.on('dialog', (dialog) => dialog.accept());
+  await page
+    .getByRole('button', { name: 'Xóa thẻ Câu hỏi', exact: true })
+    .click();
+  await expect(page.getByText('Deck này chưa có thẻ.')).toBeVisible();
+  await page.getByRole('button', { name: 'Xóa Deck', exact: true }).click();
+  await expect(page.getByRole('button', { name: /Deck đã sửa/ })).toHaveCount(
+    0,
+  );
+  await page.getByRole('button', { name: 'Lịch sử ôn' }).click();
+  await expect(page.getByText('Deck đã xóa', { exact: true })).toBeVisible();
+});

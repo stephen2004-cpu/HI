@@ -12,6 +12,7 @@ import {
   Hand,
   ImagePlus,
   Link2,
+  Layers3,
   Maximize2,
   Minimize2,
   Minus,
@@ -82,6 +83,7 @@ export default function LifeMapBoard({
   fullscreen,
   closeExpanded,
   toggleFullscreen,
+  openDeck,
 }: {
   scope: string;
   panel: RefObject<HTMLElement | null>;
@@ -89,6 +91,7 @@ export default function LifeMapBoard({
   fullscreen: 'native' | 'expanded' | null;
   closeExpanded: () => void;
   toggleFullscreen: () => Promise<void>;
+  openDeck: (id: string) => boolean;
 }) {
   const [history, setHistory] = useState<MapHistory | null>(null);
   const board = history?.board ?? null;
@@ -743,6 +746,11 @@ export default function LifeMapBoard({
             >
               <Pencil size={16} />
             </button>
+            {selectedNode?.flashDeckId && (
+              <button onClick={() => openDeck(selectedNode.flashDeckId!)}>
+                <Layers3 size={16} /> Mở Deck
+              </button>
+            )}
           </div>
           <div className="life-map-tools">
             <button
@@ -870,7 +878,10 @@ export default function LifeMapBoard({
                   onSelect={(keyboard, extend) =>
                     select(node, keyboard, extend)
                   }
-                  onEdit={() => edit(node)}
+                  onEdit={() => {
+                    if (node.flashDeckId) openDeck(node.flashDeckId);
+                    else edit(node);
+                  }}
                   onAdd={() => void addNode(node)}
                   onCollapse={() =>
                     void patchNode(node.id, { collapsed: !node.collapsed })

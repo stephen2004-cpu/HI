@@ -9,7 +9,13 @@ import {
 import LifeMapBoard from './LifeMapBoard';
 import './lifeMap.css';
 
-export default function LifeMap({ scope }: { scope: string }) {
+export default function LifeMap({
+  scope,
+  openDeck,
+}: {
+  scope: string;
+  openDeck: (id: string) => boolean;
+}) {
   const panel = useRef<HTMLElement>(null);
   const [maps, setMaps] = useState<MapTabs | null>(null);
   const [fullscreen, setFullscreen] = useState<'native' | 'expanded' | null>(
@@ -131,6 +137,7 @@ export default function LifeMap({ scope }: { scope: string }) {
           fullscreen={fullscreen}
           closeExpanded={closeExpanded}
           toggleFullscreen={toggleFullscreen}
+          openDeck={openDeck}
         />
       ) : (
         !error && <p role="status">Đang mở Life Map…</p>
