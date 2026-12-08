@@ -2087,19 +2087,19 @@ footer {
   }
 }
 
-/* The calendar owns its scroll area. The surrounding workspace fits the viewport. */
-body:has(.app-shell--calendar) {
+/* The board owns its scroll area. The surrounding workspace fits the viewport. */
+body:has(.app-shell--fixed) {
   overflow: hidden;
   overscroll-behavior: none;
 }
-#root:has(> .app-shell--calendar) {
+#root:has(> .app-shell--fixed) {
   display: grid;
   grid-template-rows: auto auto minmax(0, 1fr);
   height: 100vh;
   height: 100dvh;
   overflow: hidden;
 }
-#root:has(> .app-shell--calendar) > .account-bar {
+#root:has(> .app-shell--fixed) > .account-bar {
   grid-row: 1;
   max-width: none;
   min-width: 0;
@@ -2110,19 +2110,19 @@ body:has(.app-shell--calendar) {
   font-size: 11px;
   line-height: 1.35;
 }
-#root:has(> .app-shell--calendar) > .account-bar > span {
+#root:has(> .app-shell--fixed) > .account-bar > span {
   min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
-#root:has(> .app-shell--calendar) > .account-bar .button {
+#root:has(> .app-shell--fixed) > .account-bar .button {
   min-height: 28px;
   padding: 4px 9px;
   border-radius: 7px;
   box-shadow: none;
 }
-#root:has(> .app-shell--calendar) > .account-panel {
+#root:has(> .app-shell--fixed) > .account-panel {
   grid-row: 2;
   width: min(760px, calc(100% - 20px));
   max-height: min(34dvh, 280px);
@@ -2130,7 +2130,7 @@ body:has(.app-shell--calendar) {
   overflow: auto;
   overscroll-behavior: contain;
 }
-.app-shell--calendar {
+.app-shell--fixed {
   display: grid;
   grid-row: 3;
   grid-template:
@@ -2142,7 +2142,7 @@ body:has(.app-shell--calendar) {
   max-width: none;
   min-height: 0;
 }
-.app-shell--calendar .header {
+.app-shell--fixed .header {
   grid-area: header;
   width: 100%;
   min-width: 0;
@@ -2153,27 +2153,27 @@ body:has(.app-shell--calendar) {
   gap: 8px;
   flex-wrap: nowrap;
 }
-.app-shell--calendar .wordmark {
+.app-shell--fixed .wordmark {
   gap: 8px;
   font-size: 17px;
 }
-.app-shell--calendar .wordmark small {
+.app-shell--fixed .wordmark small {
   margin-top: 2px;
   letter-spacing: 1.5px;
 }
-.app-shell--calendar .wordmark .brand-symbol {
+.app-shell--fixed .wordmark .brand-symbol {
   width: 31px;
   height: 34px;
 }
-.app-shell--calendar .local-badge {
+.app-shell--fixed .local-badge {
   display: none;
 }
-.app-shell--calendar .guide-trigger {
+.app-shell--fixed .guide-trigger {
   min-height: 32px;
   padding: 5px 9px;
   box-shadow: none;
 }
-.app-shell--calendar .running-banner {
+.app-shell--fixed .running-banner {
   grid-area: running;
   justify-self: center;
   width: auto;
@@ -2185,7 +2185,7 @@ body:has(.app-shell--calendar) {
 .app-navigation {
   display: contents;
 }
-.calendar-rail {
+.workspace-rail {
   grid-area: rail;
   min-width: 0;
   min-height: 0;
@@ -2195,7 +2195,7 @@ body:has(.app-shell--calendar) {
   border-inline-end: 1px solid var(--line);
   background: #141510;
 }
-.calendar-rail .app-nav {
+.workspace-rail .app-nav {
   display: flex;
   flex-direction: column;
   gap: 3px;
@@ -2203,7 +2203,7 @@ body:has(.app-shell--calendar) {
   padding: 0;
   border: 0;
 }
-.calendar-rail .app-nav button {
+.workspace-rail .app-nav button {
   flex: none;
   min-height: 34px;
   padding: 5px 10px;
@@ -2213,10 +2213,10 @@ body:has(.app-shell--calendar) {
   text-align: start;
   box-shadow: none;
 }
-.calendar-rail .app-nav button:hover {
+.workspace-rail .app-nav button:hover {
   background: #22231c;
 }
-.calendar-rail .app-nav button[aria-current='page'] {
+.workspace-rail .app-nav button[aria-current='page'] {
   border-inline-start-color: var(--gold);
   background: #2a2519;
   color: var(--cream);
@@ -2226,7 +2226,7 @@ body:has(.app-shell--calendar) {
   padding: 12px 9px;
   border-top: 1px solid var(--line);
 }
-.app-shell--calendar > main {
+.app-shell--fixed > main {
   display: flex;
   flex-direction: column;
   grid-area: workspace;
@@ -2237,7 +2237,7 @@ body:has(.app-shell--calendar) {
   margin: 0;
   padding: 8px 10px 10px;
 }
-.app-shell--calendar > main > p,
+.app-shell--fixed > main > p,
 .calendar-main > p {
   margin: 0 0 6px;
   font-size: 12px;
@@ -2337,7 +2337,7 @@ body:has(.app-shell--calendar) {
   outline-offset: -3px;
 }
 @media (max-width: 760px) {
-  .app-shell--calendar {
+  .app-shell--fixed {
     grid-template:
       'header' auto
       'running' auto
@@ -2345,28 +2345,28 @@ body:has(.app-shell--calendar) {
       'workspace' minmax(0, 1fr)
       / minmax(0, 1fr);
   }
-  .app-shell--calendar .header {
+  .app-shell--fixed .header {
     min-height: 42px;
     padding: 4px 8px;
   }
-  .app-shell--calendar .wordmark {
+  .app-shell--fixed .wordmark {
     font-size: 14px;
   }
-  .app-shell--calendar .wordmark .brand-symbol {
+  .app-shell--fixed .wordmark .brand-symbol {
     width: 28px;
     height: 28px;
   }
-  .calendar-rail {
+  .workspace-rail {
     padding: 4px 6px;
     overflow: visible;
     border-inline-end: 0;
     border-bottom: 1px solid var(--line);
   }
-  .calendar-rail .app-nav {
+  .workspace-rail .app-nav {
     display: grid;
     grid-template-columns: repeat(4, minmax(0, 1fr));
   }
-  .calendar-rail .app-nav button {
+  .workspace-rail .app-nav button {
     min-height: 29px;
     padding: 3px;
     text-align: center;
@@ -2385,7 +2385,7 @@ body:has(.app-shell--calendar) {
   .calendar-priorities li {
     gap: 5px;
   }
-  .app-shell--calendar > main {
+  .app-shell--fixed > main {
     padding: 6px 6px 8px;
   }
   .calendar-title h1 {
@@ -2393,7 +2393,7 @@ body:has(.app-shell--calendar) {
   }
 }
 @media (max-width: 360px) {
-  .app-shell--calendar .guide-trigger > span {
+  .app-shell--fixed .guide-trigger > span {
     display: none;
   }
 }

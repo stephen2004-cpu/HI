@@ -71,6 +71,27 @@ test('Life Map saves a pasted image and an uploaded image across reload', async 
     .toBe(true);
   await expect(uploaded).toBeVisible();
   await expect(card).toHaveAttribute('style', moved!);
+
+  await page.getByRole('button', { name: 'Vừa màn hình', exact: true }).click();
+  await uploaded.click();
+  await page.keyboard.press('Delete');
+  await expect(uploaded).toHaveCount(0);
+  await expect(images).toHaveCount(1);
+  await page.keyboard.press('Meta+z');
+  await expect(images).toHaveCount(2);
+  await expect
+    .poll(() =>
+      card.locator('img').evaluate((img: HTMLImageElement) => img.naturalWidth),
+    )
+    .toBe(1);
+  await expect(card).toHaveAttribute('style', moved!);
+  await page.reload();
+  await expect(uploaded).toBeVisible();
+  await canvas.focus();
+  await page.keyboard.press('Meta+Shift+z');
+  await expect(uploaded).toHaveCount(0);
+  await page.keyboard.press('Control+z');
+  await expect(card.locator('img')).toBeVisible();
 });
 
 test('Life Map creates, edits, collapses and connects branches and keeps them on reload', async ({
@@ -146,4 +167,180 @@ test('Life Map creates, edits, collapses and connects branches and keeps them on
   await expect(
     form.getByRole('radio', { name: 'Xanh lá', exact: true }),
   ).toBeChecked();
+  await form.getByLabel('Ghi chú', { exact: true }).press('Delete');
+  await expect(branch).toBeVisible();
+  await form.getByRole('button', { name: 'Xóa nút', exact: true }).click();
+  await expect(branch).toHaveCount(0);
+  await page.keyboard.press('Meta+z');
+  await expect(branch).toBeVisible();
+  await health.click();
+  await page.keyboard.press('Delete');
+  await expect(canvas.locator('.life-map-cross-link')).toHaveCount(1);
+  await page.keyboard.press('Meta+z');
+  await expect(canvas.locator('.life-map-cross-link')).toHaveCount(2);
+});
+
+test('Life Map fills a fixed workspace and deletes a rectangular selection in one undo step', async ({
+  page,
+}) => {
+  await page.goto('/#Task');
+  const navigation = page.getByRole('navigation', { name: 'Điều hướng chính' });
+  await navigation
+    .getByRole('button', { name: 'Life Map', exact: true })
+    .click();
+  const canvas = page.getByRole('region', { name: 'Bản đồ cuộc sống' });
+  const health = canvas.getByRole('button', { name: 'Sức khỏe', exact: true });
+  const money = canvas.getByRole('button', { name: 'Tài chính', exact: true });
+  const fit = page.getByRole('button', { name: 'Vừa màn hình', exact: true });
+  await expect(health).toBeVisible();
+  await fit.click();
+  expect(
+    await page.evaluate(() => {
+      window.scrollTo(0, 800);
+      return (
+        document.documentElement.scrollHeight <= innerHeight && scrollY === 0
+      );
+    }),
+  ).toBe(true);
+  const from = (await health.boundingBox())!,
+    to = (await money.boundingBox())!;
+  await page.mouse.move(from.x - 4, from.y - 4);
+  await page.mouse.down();
+  await page.mouse.move(to.x + to.width + 4, to.y + to.height + 4, {
+    steps: 9,
+  });
+  await expect(canvas.locator('.life-map-selection')).toBeVisible();
+  await page.mouse.up();
+  await expect(health).toHaveAttribute('aria-pressed', 'true');
+  await expect(money).toHaveAttribute('aria-pressed', 'true');
+  await expect(canvas.locator('.life-map-node[data-selected]')).toHaveCount(2);
+  await page.keyboard.press('Delete');
+  await expect(health).toHaveCount(0);
+  await expect(money).toHaveCount(0);
+  await page.keyboard.press('Control+z');
+  await expect(health).toBeVisible();
+  await expect(money).toBeVisible();
+  await page.getByRole('button', { name: 'Làm lại', exact: true }).click();
+  await expect(
+    canvas.getByRole('button', { name: /^(Sức khỏe|Tài chính)$/ }),
+  ).toHaveCount(0);
+  await page.getByRole('button', { name: 'Hoàn tác', exact: true }).click();
+  await expect(health).toBeVisible();
+  await expect(money).toBeVisible();
+
+  const full = page.getByRole('button', {
+    name: 'Mở toàn màn hình',
+    exact: true,
+  });
+  const exit = page.getByRole('button', {
+    name: 'Thoát toàn màn hình',
+    exact: true,
+  });
+  await full.click();
+  await expect(exit).toBeVisible();
+  await expect
+    .poll(() =>
+      page.locator('.life-map').evaluate((section) => {
+        const bounds = section.getBoundingClientRect();
+        return (
+          bounds.width >= innerWidth - 1 && bounds.height >= innerHeight - 1
+        );
+      }),
+    )
+    .toBe(true);
+  await exit.click();
+  await expect(full).toBeVisible();
+
+  await page
+    .locator('.life-map')
+    .evaluate((section) =>
+      Object.defineProperty(section, 'requestFullscreen', { value: undefined }),
+    );
+  await full.click();
+  await expect(page.locator('.life-map')).toHaveAttribute(
+    'data-fullscreen',
+    'expanded',
+  );
+  await page.keyboard.press('Escape');
+  await expect(full).toBeVisible();
+});
+
+test('Life Map creates text at the click point, snaps nearby nodes and keeps map tabs separate', async ({
+  page,
+}) => {
+  await page.goto('/#Life%20Map');
+  const canvas = page.getByRole('region', { name: 'Bản đồ cuộc sống' });
+  const life = page.getByRole('tab', { name: 'Cuộc sống', exact: true });
+  await expect(life).toHaveAttribute('aria-selected', 'true');
+  await expect(
+    canvas.getByRole('button', { name: 'Cuộc sống của tôi', exact: true }),
+  ).toBeVisible();
+
+  await page.getByRole('button', { name: 'Thêm bản đồ', exact: true }).click();
+  const name = page.getByRole('textbox', { name: 'Tên bản đồ', exact: true });
+  await name.fill('Đồ án');
+  await name.press('Enter');
+  const project = page.getByRole('tab', { name: 'Đồ án', exact: true });
+  await expect(project).toHaveAttribute('aria-selected', 'true');
+  await expect(canvas.locator('.life-map-node')).toHaveCount(0);
+
+  const area = (await canvas.boundingBox())!;
+  const create = async (x: number, y: number, title: string) => {
+    await canvas.click({ position: { x: area.width * x, y: area.height * y } });
+    const field = canvas.getByRole('textbox', { name: 'Tên nút mới' });
+    await expect(field).toBeFocused();
+    await field.fill(title);
+    await field.press('Enter');
+    await expect(
+      canvas.getByRole('button', { name: title, exact: true }),
+    ).toBeVisible();
+  };
+  await create(0.25, 0.52, 'Kế hoạch đồ án');
+  await create(0.43, 0.74, 'Chương 1');
+  await expect(canvas.locator('.life-map-links > path')).toHaveCount(1);
+  await page.keyboard.press('Escape');
+  await create(0.76, 0.25, 'Tài liệu');
+  await expect(canvas.locator('.life-map-links > path')).toHaveCount(1);
+
+  const root = canvas.getByRole('button', {
+    name: 'Kế hoạch đồ án',
+    exact: true,
+  });
+  const material = canvas.getByRole('button', {
+    name: 'Tài liệu',
+    exact: true,
+  });
+  const target = (await root.locator('..').boundingBox())!;
+  const start = (await material.locator('..').boundingBox())!;
+  await page.mouse.move(
+    start.x + start.width / 2 - 7,
+    start.y + start.height / 2,
+  );
+  await page.mouse.down();
+  await page.mouse.move(
+    target.x + target.width + start.width / 2 + 5,
+    target.y + target.height / 2,
+    { steps: 10 },
+  );
+  await expect(canvas.locator('.life-map-snap-preview')).toBeVisible();
+  await page.mouse.up();
+  await expect(canvas.locator('.life-map-cross-link')).toHaveCount(1);
+
+  await life.click();
+  await expect(
+    canvas.getByRole('button', { name: 'Cuộc sống của tôi', exact: true }),
+  ).toBeVisible();
+  await expect(root).toHaveCount(0);
+  await expect(
+    page.getByRole('button', { name: 'Hoàn tác', exact: true }),
+  ).toBeDisabled();
+  await project.click();
+  await expect(root).toBeVisible();
+  await expect(canvas.locator('.life-map-cross-link')).toHaveCount(1);
+  await page.reload();
+  await expect(project).toHaveAttribute('aria-selected', 'true');
+  await expect(
+    canvas.getByRole('button', { name: 'Chương 1', exact: true }),
+  ).toBeVisible();
+  await expect(canvas.locator('.life-map-cross-link')).toHaveCount(1);
 });

@@ -895,6 +895,7 @@ export default function App() {
     }
   };
   const onCalendar = screen === 'Lịch';
+  const fixedWorkspace = onCalendar || screen === 'Life Map';
   const navigation = (
     <nav className="app-nav" aria-label="Điều hướng chính">
       {screens.map((item) => (
@@ -909,7 +910,9 @@ export default function App() {
     </nav>
   );
   return (
-    <div className={onCalendar ? 'app-shell app-shell--calendar' : 'app-shell'}>
+    <div
+      className={fixedWorkspace ? 'app-shell app-shell--fixed' : 'app-shell'}
+    >
       <header className="header">
         <a href="#" className="wordmark" aria-label="LBD Focus trang chủ">
           <span className="brand-symbol">
@@ -942,8 +945,12 @@ export default function App() {
         </div>
       </header>
       <div
-        className={onCalendar ? 'calendar-rail' : 'app-navigation'}
-        role={onCalendar ? 'complementary' : undefined}
+        className={
+          fixedWorkspace
+            ? `workspace-rail${onCalendar ? ' calendar-rail' : ''}`
+            : 'app-navigation'
+        }
+        role={fixedWorkspace ? 'complementary' : undefined}
       >
         {navigation}
         {onCalendar && (
@@ -1511,7 +1518,7 @@ export default function App() {
           </>
         )}
       </main>
-      {!onCalendar && (
+      {!fixedWorkspace && (
         <>
           <footer>
             <a className="footer-brand" href="#">

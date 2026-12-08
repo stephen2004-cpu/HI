@@ -1,21 +1,41 @@
-main:has(> .life-map) {
-  max-width: 1450px;
-}
 .life-map {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
   min-width: 0;
+  min-height: 0;
   color: var(--cream);
+}
+.life-map-content {
+  display: flex;
+  flex: 1;
+  min-height: 0;
+  flex-direction: column;
+}
+.life-map:fullscreen,
+.life-map[data-fullscreen='expanded'] {
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  max-width: none;
+  padding: 10px;
+  background: #10110e;
+}
+.life-map[data-fullscreen='expanded'] {
+  position: fixed;
+  z-index: 90;
 }
 .life-map-heading {
   display: flex;
   align-items: end;
   justify-content: space-between;
-  gap: 12px 24px;
+  gap: 5px 16px;
   flex-wrap: wrap;
-  padding: 3px 0 16px;
+  padding: 3px 1px 9px;
 }
 .life-map-heading h1 {
-  margin: 0 0 6px;
-  font-size: clamp(27px, 4vw, 38px);
+  margin: 0 0 3px;
+  font-size: clamp(19px, 2.5vw, 29px);
   letter-spacing: -0.04em;
 }
 .life-map-heading p,
@@ -52,6 +72,10 @@ main:has(> .life-map) {
   background: #34251d;
 }
 .life-map-frame {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-height: 0;
   overflow: hidden;
   border: 1px solid #484137;
   border-radius: 16px;
@@ -101,13 +125,16 @@ main:has(> .life-map) {
   opacity: 0.4;
 }
 .life-map-stage {
+  flex: 1;
+  min-height: 0;
   position: relative;
   isolation: isolate;
 }
 .life-map-viewport {
-  position: relative;
-  height: clamp(430px, calc(100dvh - 317px), 790px);
+  position: absolute;
+  inset: 0;
   overflow: hidden;
+  overflow: clip;
   touch-action: none;
   user-select: none;
   background-color: #131411;
@@ -116,10 +143,37 @@ main:has(> .life-map) {
     #b9a57855 1px,
     transparent 1.4px
   );
+  cursor: crosshair;
+}
+.life-map-viewport[data-mode='pan'] {
   cursor: grab;
 }
-.life-map-viewport:active {
+.life-map-viewport[data-mode='pan']:active {
   cursor: grabbing;
+}
+.life-map-selection {
+  position: absolute;
+  z-index: 3;
+  border: 1px solid #e9be72;
+  background: #d3a75729;
+  pointer-events: none;
+}
+.life-map-node.life-map-node-draft {
+  z-index: 4;
+  border-color: #edc57e;
+  box-shadow: 0 0 12px #d4a55561;
+}
+.life-map-node-draft input {
+  width: 100%;
+  height: 100%;
+  min-width: 0;
+  padding: 0 11px;
+  border: 0;
+  border-radius: inherit;
+  color: var(--cream);
+  background: #342a1b;
+  font: inherit;
+  font-size: 16px;
 }
 .life-map-world {
   position: absolute;
@@ -141,6 +195,11 @@ main:has(> .life-map) {
 .life-map-links path.life-map-cross-link {
   stroke: #ecc97c;
   stroke-dasharray: 5 4;
+}
+.life-map-links path.life-map-snap-preview {
+  stroke: #ffde96;
+  stroke-dasharray: 4 4;
+  stroke-width: 2;
 }
 .life-map-links marker path {
   fill: #ecc97c;
@@ -350,6 +409,8 @@ main:has(> .life-map) {
   top: 10px;
   right: 10px;
   width: min(285px, calc(100% - 20px));
+  max-height: calc(100% - 20px);
+  overflow: auto;
   padding: 12px;
   border: 1px solid #675438;
   border-radius: 12px;
@@ -423,6 +484,59 @@ main:has(> .life-map) {
   outline: 1px solid #fff1c7;
   outline-offset: 2px;
 }
+.life-map-tabs {
+  display: flex;
+  align-items: center;
+  flex: none;
+  min-width: 0;
+  gap: 4px;
+  padding: 5px 0 0;
+}
+.life-map-tab-list {
+  display: flex;
+  gap: 4px;
+  min-width: 0;
+  overflow-x: auto;
+  scrollbar-width: thin;
+}
+.life-map-tabs button,
+.life-map-tab-list input {
+  display: inline-grid;
+  place-items: center;
+  flex: none;
+  min-width: 33px;
+  min-height: 33px;
+  max-width: 180px;
+  padding: 3px 11px;
+  border: 1px solid #403a2e;
+  border-radius: 7px;
+  background: #1b1a16;
+  color: #e8dfcd;
+  font: inherit;
+  font-size: 12px;
+}
+.life-map-tab-list button {
+  display: block;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.life-map-tabs button:is(:hover, [aria-selected='true']),
+.life-map-tab-list input {
+  border-color: #8d6a35;
+  color: #ffda92;
+  background: #352a1b;
+}
+.life-map-tabs > button {
+  padding: 2px 6px;
+}
+.life-map-tabs button:disabled {
+  opacity: 0.4;
+}
+.life-map-tab-list input {
+  width: 142px;
+  font-size: 16px;
+}
 @media (max-width: 600px) {
   .life-map-toolbar {
     padding: 6px;
@@ -430,9 +544,6 @@ main:has(> .life-map) {
   .life-map-toolbar button {
     min-height: 38px;
     padding-inline: 6px;
-  }
-  .life-map-viewport {
-    height: clamp(420px, 61dvh, 650px);
   }
   .life-map-minimap {
     width: 84px;

@@ -1,4 +1,4 @@
-import { useEffect, useState, type PointerEvent } from 'react';
+import { useEffect, useRef, useState, type PointerEvent } from 'react';
 import {
   BookOpen,
   Briefcase,
@@ -97,7 +97,7 @@ export function LifeMapCard({
   linkTarget: boolean;
   hasChildren: boolean;
   onPointerDown: (event: PointerEvent<HTMLButtonElement>) => void;
-  onSelect: (keyboard: boolean) => void;
+  onSelect: (keyboard: boolean, extend: boolean) => void;
   onEdit: () => void;
   onAdd: () => void;
   onCollapse: () => void;
@@ -119,7 +119,12 @@ export function LifeMapCard({
         aria-label={node.title}
         aria-pressed={selected}
         onPointerDown={onPointerDown}
-        onClick={(event) => onSelect(event.detail === 0)}
+        onClick={(event) =>
+          onSelect(
+            event.detail === 0,
+            event.shiftKey || event.metaKey || event.ctrlKey,
+          )
+        }
         onDoubleClick={onEdit}
       >
         {node.image && <MapImage scope={scope} node={node} />}
@@ -154,9 +159,11 @@ export function LifeMapCard({
 export function LifeMapLinks({
   nodes,
   links,
+  preview,
 }: {
   nodes: MapNode[];
   links: MapLink[];
+  preview?: MapLink;
 }) {
   const byId = new Map(nodes.map((node) => [node.id, node]));
   const edges = [
@@ -164,6 +171,7 @@ export function LifeMapLinks({
       node.parent ? [{ from: node.parent, to: node.id, cross: false }] : [],
     ),
     ...links.map((link) => ({ ...link, cross: true })),
+    ...(preview ? [{ ...preview, cross: true }] : []),
   ];
   return (
     <svg className="life-map-links" width="1" height="1" aria-hidden="true">
@@ -180,7 +188,7 @@ export function LifeMapLinks({
           <path d="M 0 0 L 10 5 L 0 10 Z" />
         </marker>
       </defs>
-      {edges.map(({ from, to, cross }) => {
+      {edges.map(({ from, to, cross }, index) => {
         const a = byId.get(from),
           b = byId.get(to);
         if (!a || !b) return null;
@@ -190,30 +198,93 @@ export function LifeMapLinks({
           ay = a.y + as.height / 2;
         let bx = b.x + bs.width / 2,
           by = b.y + bs.height / 2;
+        const snapping = !!preview && index === edges.length - 1;
+        const curve = snapping ? 14 : 0;
         let path: string;
         if (Math.abs(bx - ax) >= Math.abs(by - ay)) {
           const direction = Math.sign(bx - ax);
           ax += (direction * as.width) / 2;
           bx -= (direction * bs.width) / 2;
           const mx = (ax + bx) / 2;
-          path = `M ${ax} ${ay} C ${mx} ${ay}, ${mx} ${by}, ${bx} ${by}`;
+          path = `M ${ax} ${ay} C ${mx} ${ay - curve}, ${mx} ${by - curve}, ${bx} ${by}`;
         } else {
           const direction = Math.sign(by - ay);
           ay += (direction * as.height) / 2;
           by -= (direction * bs.height) / 2;
           const my = (ay + by) / 2;
-          path = `M ${ax} ${ay} C ${ax} ${my}, ${bx} ${my}, ${bx} ${by}`;
+          path = `M ${ax} ${ay} C ${ax + curve} ${my}, ${bx + curve} ${my}, ${bx} ${by}`;
         }
         return (
           <path
             key={`${from}:${to}`}
             d={path}
-            className={cross ? 'life-map-cross-link' : undefined}
+            className={
+              snapping
+                ? 'life-map-snap-preview'
+                : cross
+                  ? 'life-map-cross-link'
+                  : undefined
+            }
             markerEnd={cross ? 'url(#life-map-arrow)' : undefined}
           />
         );
       })}
     </svg>
+  );
+}
+
+export function LifeMapDraftCard({
+  node,
+  save,
+  close,
+}: {
+  node: MapNode;
+  save: (title: string) => Promise<boolean>;
+  close: () => void;
+}) {
+  const [title, setTitle] = useState('');
+  const [saving, setSaving] = useState(false);
+  const savingRef = useRef(false);
+  const finish = async () => {
+    if (savingRef.current) return;
+    if (!title.trim()) {
+      close();
+      return;
+    }
+    savingRef.current = true;
+    setSaving(true);
+    if (!(await save(title.trim()))) {
+      savingRef.current = false;
+      setSaving(false);
+    }
+  };
+  return (
+    <form
+      className="life-map-node life-map-node-draft"
+      style={{ left: node.x, top: node.y, ...nodeSize(node) }}
+      onPointerDown={(event) => event.stopPropagation()}
+      onSubmit={(event) => {
+        event.preventDefault();
+        void finish();
+      }}
+    >
+      <input
+        autoFocus
+        aria-label="Tên nút mới"
+        maxLength={100}
+        placeholder={node.parent ? 'Tên nhánh' : 'Tên nút'}
+        readOnly={saving}
+        value={title}
+        onChange={(event) => setTitle(event.target.value)}
+        onBlur={() => void finish()}
+        onKeyDown={(event) => {
+          if (event.key === 'Escape') {
+            event.stopPropagation();
+            close();
+          }
+        }}
+      />
+    </form>
   );
 }
 

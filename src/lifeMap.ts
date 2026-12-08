@@ -154,17 +154,100 @@ export function addMapLink(board: LifeMap, from: string, to: string) {
   return { ...board, links: [...board.links, { from, to }] };
 }
 
-export function removeMapNode(board: LifeMap, id: string) {
-  const removed = board.nodes.find((node) => node.id === id);
-  if (!removed) return board;
+export function removeMapNodes(board: LifeMap, ids: string[]) {
+  const selection = new Set(ids);
+  const removed = new Map(
+    board.nodes
+      .filter((node) => selection.has(node.id))
+      .map((node) => [node.id, node]),
+  );
+  if (!removed.size) return board;
   return {
     ...board,
     nodes: board.nodes
-      .filter((node) => node.id !== id)
-      .map((node) =>
-        node.parent === id ? { ...node, parent: removed.parent } : node,
-      ),
-    links: board.links.filter((link) => link.from !== id && link.to !== id),
+      .filter((node) => !removed.has(node.id))
+      .map((node) => {
+        let parent = node.parent;
+        while (parent && removed.has(parent))
+          parent = removed.get(parent)?.parent;
+        return parent === node.parent ? node : { ...node, parent };
+      }),
+    links: board.links.filter(
+      (link) => !removed.has(link.from) && !removed.has(link.to),
+    ),
+  };
+}
+
+function nodeGap(a: MapNode, b: MapNode) {
+  const as = nodeSize(a),
+    bs = nodeSize(b);
+  return Math.hypot(
+    Math.max(0, a.x - b.x - bs.width, b.x - a.x - as.width),
+    Math.max(0, a.y - b.y - bs.height, b.y - a.y - as.height),
+  );
+}
+
+export function nearbyMapNode(
+  board: LifeMap,
+  moving: MapNode,
+  candidates: MapNode[],
+  point: MapPoint,
+  zoom: number,
+) {
+  const linked = new Set(
+    board.links.flatMap(({ from, to }) =>
+      from === moving.id ? [to] : to === moving.id ? [from] : [],
+    ),
+  );
+  const limit = Math.min(56, 24 / zoom);
+  let closest: MapNode | undefined,
+    score = Infinity;
+  for (const node of candidates) {
+    if (
+      node.id === moving.id ||
+      node.parent === moving.id ||
+      moving.parent === node.id ||
+      linked.has(node.id)
+    )
+      continue;
+    const gap = nodeGap(moving, node);
+    if (gap > limit) continue;
+    const { width, height } = nodeSize(node);
+    const distance = Math.hypot(
+      point.x - node.x - width / 2,
+      point.y - node.y - height / 2,
+    );
+    const rank = gap * 2 + distance;
+    if (rank < score) {
+      closest = node;
+      score = rank;
+    }
+  }
+  return closest;
+}
+
+export function snapMapNode(
+  node: MapNode,
+  position: MapPoint,
+  target: MapNode,
+) {
+  if (nodeGap({ ...node, ...position }, target) > 0) return position;
+  const a = nodeSize(node),
+    b = nodeSize(target);
+  const dx = position.x + a.width / 2 - target.x - b.width / 2;
+  const dy = position.y + a.height / 2 - target.y - b.height / 2;
+  const gap = 18;
+  if (
+    Math.abs(dx) / (a.width + b.width) >=
+    Math.abs(dy) / (a.height + b.height)
+  )
+    return {
+      ...position,
+      x: dx >= 0 ? target.x + b.width + gap : target.x - a.width - gap,
+    };
+  return {
+    ...position,
+    y: dy >= 0 ? target.y + b.height + gap : target.y - a.height - gap,
   };
 }
 
