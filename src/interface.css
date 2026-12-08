@@ -2364,7 +2364,7 @@ body:has(.app-shell--calendar) {
   }
   .calendar-rail .app-nav {
     display: grid;
-    grid-template-columns: repeat(3, minmax(0, 1fr));
+    grid-template-columns: repeat(4, minmax(0, 1fr));
   }
   .calendar-rail .app-nav button {
     min-height: 29px;

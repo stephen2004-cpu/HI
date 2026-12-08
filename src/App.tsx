@@ -12,7 +12,7 @@ import {
   persistTaskCalendar,
   visibleTaskBlocks,
 } from './taskScheduling';
-import { useEffect, useRef, useState } from 'react';
+import { lazy, Suspense, useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import {
   ArrowUpRight,
@@ -99,6 +99,8 @@ import {
   type Planner,
   type TimeBlock,
 } from './planner';
+import { workspaceUser } from './workspaceStorage';
+const LifeMap = lazy(() => import('./components/LifeMap'));
 const presets = [15, 30, 60, 120, 300, 600, 900, 1500, 1800, 2700];
 export default function App() {
   const screens = [
@@ -106,6 +108,7 @@ export default function App() {
     'Task',
     'Thói quen',
     'Focus',
+    'Life Map',
     'Tổng quan',
     'Cài đặt',
   ];
@@ -1030,6 +1033,11 @@ export default function App() {
           />
         )}
         {screen === 'Thói quen' && <HabitTracker connect={connectHabit} />}
+        {screen === 'Life Map' && (
+          <Suspense fallback={<p role="status">Đang mở Life Map…</p>}>
+            <LifeMap scope={workspaceUser() ?? 'guest'} />
+          </Suspense>
+        )}
         {screen === 'Tổng quan' && (
           <Insights
             tasks={taskState.tasks}

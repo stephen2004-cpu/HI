@@ -1809,7 +1809,7 @@ footer p {
 @media (max-width: 800px) {
   .app-nav {
     display: grid;
-    grid-template-columns: repeat(3, 1fr);
+    grid-template-columns: repeat(4, minmax(0, 1fr));
   }
   .app-nav button {
     padding: 12px 4px;
@@ -2679,7 +2679,7 @@ main:has(.linked-focus) {
     display: none;
   }
   .app-nav {
-    grid-template-columns: repeat(3, minmax(0, 1fr));
+    grid-template-columns: repeat(4, minmax(0, 1fr));
   }
   .workspace-heading p {
     overflow-wrap: anywhere;
