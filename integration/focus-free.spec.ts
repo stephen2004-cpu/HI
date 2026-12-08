@@ -135,16 +135,20 @@ test('leaving Task Focus syncs measured history, unfinished reminders and the fr
     await expect(
       q.getByRole('combobox', { name: 'Task đang tập trung', exact: true }),
     ).toHaveValue('');
-    await expect(
-      q.getByRole('button', { name: 'Quay lại Đồ án đồng bộ', exact: true }),
-    ).toBeVisible();
+    const unfinished = q.getByText('Task chưa hoàn thành (1)', { exact: true });
+    const resume = q.getByRole('button', {
+      name: 'Quay lại Đồ án đồng bộ',
+      exact: true,
+    });
+    await expect(unfinished).toBeVisible();
+    await unfinished.click();
+    await expect(resume).toBeVisible();
     await q.reload();
     await expect(
       q.getByRole('combobox', { name: 'Task đang tập trung', exact: true }),
     ).toHaveValue('');
-    await q
-      .getByRole('button', { name: 'Quay lại Đồ án đồng bộ', exact: true })
-      .click();
+    await unfinished.click();
+    await resume.click();
     await expect(
       q.getByRole('heading', { name: 'Đồ án đồng bộ', exact: true }),
     ).toBeVisible();
