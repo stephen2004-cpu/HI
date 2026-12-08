@@ -288,12 +288,15 @@ test('all nine screens and account panel remain usable at narrow widths', async 
     'Tổng quan',
     'Cài đặt',
   ]) {
-    const button = page
-      .getByRole('navigation')
-      .getByRole('button', { name, exact: true });
+    const button = navigation.getByRole('button', { name, exact: true });
     await button.focus();
     await button.press('Enter');
     await expect(button).toBeFocused();
+    await expect(button).toHaveAttribute('aria-current', 'page');
+    if (name === 'Speak Lab' || name === 'Flashcard')
+      await expect(
+        page.getByRole('heading', { name, exact: true }),
+      ).toBeVisible();
     await expect(page.locator('main')).toBeVisible();
     expect(
       await page.evaluate(
