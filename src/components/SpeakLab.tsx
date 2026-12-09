@@ -613,7 +613,6 @@ export default function SpeakLab({ scope }: { scope: string }) {
       )}
       {tab === 'practice' && (
         <div className="speak-grid">
-          {topicPanel}
           <section className="speak-card speak-practice" data-phase={phase}>
             <h2>
               <Target size={18} /> Phiên luyện tập

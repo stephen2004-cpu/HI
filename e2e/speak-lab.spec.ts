@@ -10,6 +10,14 @@ test('deduplicates pasted topics, runs both timers, saves notes and retries afte
   await page.goto('/#Speak%20Lab');
   await expect(page.getByRole('heading', { name: 'Speak Lab' })).toBeVisible();
   await expect(page.getByRole('timer')).toHaveAccessibleName('Chuẩn bị 00:30');
+  const topicBank = page.getByRole('heading', { name: 'Ngân hàng chủ đề' });
+  const topicTab = page.getByRole('button', {
+    name: 'Kho chủ đề',
+    exact: true,
+  });
+  await expect(topicBank).toHaveCount(0);
+  await topicTab.click();
+  await expect(topicBank).toBeVisible();
   const topics = page.getByLabel(
     'Dán hoặc nhập nhiều chủ đề, mỗi dòng một chủ đề.',
   );
@@ -65,6 +73,8 @@ test('deduplicates pasted topics, runs both timers, saves notes and retries afte
   await expect(page.getByText('Nêu ví dụ trước khi kết luận.')).toBeVisible();
   await page.getByRole('button', { name: 'Luyện lại', exact: true }).click();
   await expect(page.locator('.speak-current strong')).toHaveText(topic);
+  await expect(topicBank).toHaveCount(0);
+  await topicTab.click();
   await expect(
     page.getByText('Kỹ năng ghi nhớ', { exact: true }).first(),
   ).toBeVisible();

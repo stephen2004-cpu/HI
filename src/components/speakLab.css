@@ -106,7 +106,7 @@
 }
 .speak-grid {
   display: grid;
-  grid-template-columns: minmax(0, 0.95fr) minmax(0, 1.22fr) minmax(0, 1fr);
+  grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr);
   align-items: start;
   gap: 10px;
 }
@@ -453,7 +453,7 @@
   font-size: 12px;
 }
 .speak-session-notes {
-  grid-column: 2 / -1;
+  grid-column: 1 / -1;
 }
 .speak-settings {
   max-width: 620px;
@@ -499,17 +499,6 @@
   background: #3c2320;
   color: #ffc2b8;
 }
-@media (max-width: 1130px) {
-  .speak-grid {
-    grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr);
-  }
-  .speak-grid > .speak-topics {
-    grid-row: 2;
-  }
-  .speak-session-notes {
-    grid-column: auto;
-  }
-}
 @media (max-width: 690px) {
   .speak-heading {
     align-items: start;
@@ -517,12 +506,6 @@
   }
   .speak-grid {
     grid-template-columns: minmax(0, 1fr);
-  }
-  .speak-grid > .speak-topics {
-    grid-row: 3;
-  }
-  .speak-side {
-    grid-row: 2;
   }
   .speak-heading-actions {
     display: grid;
