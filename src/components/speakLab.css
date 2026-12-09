@@ -343,12 +343,6 @@
 .speak-start {
   width: 100%;
 }
-.speak-side {
-  display: grid;
-  gap: 9px;
-  align-content: start;
-  min-width: 0;
-}
 .speak-video {
   position: relative;
   display: grid;
@@ -445,8 +439,14 @@
   margin-top: 3px;
   color: #c8b7a2;
 }
-.speak-feedback > p {
-  margin-top: 8px;
+.speak-feedback {
+  margin-top: 6px;
+}
+.speak-feedback summary {
+  padding: 4px 0;
+  color: var(--speak-gold);
+  font-size: 12px;
+  cursor: pointer;
 }
 .speak-feedback ul {
   padding-left: 17px;
@@ -485,6 +485,14 @@
   display: block;
   color: #c9bbab;
   margin-top: 5px;
+}
+.speak-history article > div:first-child {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.speak-delete-recording {
+  color: #ffc2b8;
+  border-color: #74443b;
 }
 .speak-lab .speak-alert,
 .speak-lab .speak-message {

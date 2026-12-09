@@ -10,6 +10,9 @@ test('deduplicates pasted topics, runs both timers, saves notes and retries afte
   await page.goto('/#Speak%20Lab');
   await expect(page.getByRole('heading', { name: 'Speak Lab' })).toBeVisible();
   await expect(page.getByRole('timer')).toHaveAccessibleName('Chuẩn bị 00:30');
+  await expect(
+    page.getByRole('heading', { name: 'Nhận xét từ AI' }),
+  ).toHaveCount(0);
   const topicBank = page.getByRole('heading', { name: 'Ngân hàng chủ đề' });
   const topicTab = page.getByRole('button', {
     name: 'Kho chủ đề',
@@ -61,11 +64,10 @@ test('deduplicates pasted topics, runs both timers, saves notes and retries afte
   await page.getByRole('button', { name: 'Lưu ghi chú' }).click();
   await expect(
     page.getByRole('button', { name: 'Nhận xét bằng AI' }),
-  ).toBeDisabled();
+  ).toHaveCount(0);
   await expect(
     page.getByText('AI chưa được cấu hình trên bản này.'),
-  ).toBeVisible();
-  await expect(page.getByText('Chưa đánh giá', { exact: true })).toHaveCount(3);
+  ).toHaveCount(0);
   await expect(page.getByText('Đã lưu buổi luyện và ghi chú.')).toBeVisible();
   const topic = await page.locator('.speak-current strong').innerText();
   await page.reload();
@@ -85,7 +87,7 @@ test('deduplicates pasted topics, runs both timers, saves notes and retries afte
   ).toBe(true);
 });
 
-test('requests media only after opt-in and stops tracks at the end of a real recording', async ({
+test('records with consent and deletes media in history while keeping the session and notes', async ({
   page,
 }) => {
   await page.route('**/api/speak-feedback', (route) =>
@@ -137,4 +139,67 @@ test('requests media only after opt-in and stops tracks at the end of a real rec
       ).report.tracks.map((track) => track.readyState),
     ),
   ).toEqual(['ended', 'ended']);
+
+  await page.getByLabel('Bản chép lời').fill('Phần trình bày đã lưu.');
+  await page.getByLabel('Ghi chú buổi luyện').fill('Lần sau nói chậm hơn.');
+  await page.getByRole('button', { name: 'Lưu ghi chú' }).click();
+  await expect(page.getByText('Đã lưu buổi luyện và ghi chú.')).toBeVisible();
+  const history = page.getByRole('button', { name: 'Lịch sử', exact: true });
+  const removeVideo = page.getByRole('button', {
+    name: 'Xóa video',
+    exact: true,
+  });
+  await history.click();
+  page.once('dialog', (dialog) => dialog.dismiss());
+  await removeVideo.click();
+  await expect(removeVideo).toBeVisible();
+  page.once('dialog', (dialog) => dialog.accept());
+  await removeVideo.click();
+  await expect(
+    page.getByText('Đã xóa bản ghi khỏi thiết bị này.'),
+  ).toBeVisible();
+  await expect(page.getByText('Lần sau nói chậm hơn.')).toBeVisible();
+
+  await page.reload();
+  await history.click();
+  await expect(removeVideo).toHaveCount(0);
+  await page
+    .getByRole('button', { name: 'Xem buổi luyện', exact: true })
+    .click();
+  await expect(page.getByLabel('Bản ghi luyện tập')).toHaveCount(0);
+  await expect(page.getByLabel('Bản chép lời')).toHaveValue(
+    'Phần trình bày đã lưu.',
+  );
+  await expect(page.getByLabel('Ghi chú buổi luyện')).toHaveValue(
+    'Lần sau nói chậm hơn.',
+  );
+
+  const storedMedia = await page.evaluate(async () => {
+    const store = await new Promise<IDBDatabase>((resolve, reject) => {
+      const request = indexedDB.open('lbd-speak-lab');
+      request.onsuccess = () => resolve(request.result);
+      request.onerror = () => reject(request.error);
+    });
+    try {
+      return await new Promise((resolve, reject) => {
+        const request = store
+          .transaction('labs')
+          .objectStore('labs')
+          .get('guest');
+        request.onsuccess = () =>
+          resolve(
+            request.result.history.map(
+              (item: { video?: Blob; audio?: Blob }) => [
+                Boolean(item.video),
+                Boolean(item.audio),
+              ],
+            ),
+          );
+        request.onerror = () => reject(request.error);
+      });
+    } finally {
+      store.close();
+    }
+  });
+  expect(storedMedia).toEqual([[false, false]]);
 });

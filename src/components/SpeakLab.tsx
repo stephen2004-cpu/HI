@@ -78,48 +78,37 @@ const showTime = (seconds: number) =>
     ? `${seconds / 60} phút`
     : `${seconds} giây`;
 
-function Feedback({
-  result,
-  available,
-}: {
-  result?: SpeakFeedback;
-  available: boolean | null;
-}) {
+function SavedFeedback({ result }: { result: SpeakFeedback }) {
   return (
-    <section className="speak-card speak-feedback" aria-label="Nhận xét từ AI">
-      <h2>
-        <Sparkles size={18} /> Nhận xét từ AI
-      </h2>
+    <details className="speak-feedback">
+      <summary>Kết quả đánh giá</summary>
       {speakCriteria.map(({ key, name }) => {
-        const row = result?.criteria[key];
+        const row = result.criteria[key];
         return (
-          <div className="speak-criterion" data-status={row?.status} key={key}>
+          <div className="speak-criterion" data-status={row.status} key={key}>
             <span className="speak-criterion-mark" aria-hidden="true">
-              {row?.status === 'met'
+              {row.status === 'met'
                 ? '✓'
-                : row?.status === 'improve'
+                : row.status === 'improve'
                   ? '!'
                   : '−'}
             </span>
             <strong>{name}</strong>
             <span>
-              {row?.comment ?? 'Chưa đánh giá'}
-              {row?.evidence && <small>“{row.evidence}”</small>}
+              {row.comment}
+              {row.evidence && <small>“{row.evidence}”</small>}
             </span>
           </div>
         );
       })}
-      {!!result?.priorities.length && (
+      {!!result.priorities.length && (
         <ul>
           {result.priorities.map((issue, i) => (
             <li key={i}>{issue}</li>
           ))}
         </ul>
       )}
-      {!result && available === false && (
-        <p className="speak-muted">AI chưa được cấu hình trên bản này.</p>
-      )}
-    </section>
+    </details>
   );
 }
 
@@ -142,6 +131,7 @@ export default function SpeakLab({ scope }: { scope: string }) {
   const [transcript, setTranscript] = useState('');
   const [provider, setProvider] = useState<boolean | null>(null);
   const [asking, setAsking] = useState(false);
+  const [deletingRecording, setDeletingRecording] = useState(false);
   const [finishing, setFinishing] = useState(false);
   const [playback, setPlayback] = useState('');
   const live = useRef<HTMLVideoElement>(null);
@@ -322,6 +312,25 @@ export default function SpeakLab({ scope }: { scope: string }) {
     return !!saved;
   };
 
+  const deleteRecording = async (item: SpeakSession) => {
+    if (
+      deletingRecording ||
+      !window.confirm(
+        'Xóa video và âm thanh của buổi luyện này khỏi trình duyệt? Ghi chú và bản chép lời sẽ được giữ lại.',
+      )
+    )
+      return;
+    setDeletingRecording(true);
+    setMessage('');
+    try {
+      if (await updateSession(item, { video: undefined, audio: undefined })) {
+        setMessage('Đã xóa bản ghi khỏi thiết bị này.');
+      }
+    } finally {
+      setDeletingRecording(false);
+    }
+  };
+
   const review = async () => {
     if (!session || !provider || asking) return;
     const item = session;
@@ -368,7 +377,7 @@ export default function SpeakLab({ scope }: { scope: string }) {
         })
       ) {
         if (lastOpened.current === item.id) setTranscript(result.transcript);
-        setMessage('Đã lưu nhận xét AI.');
+        setMessage('Đã lưu kết quả đánh giá trong Lịch sử.');
       }
     } catch (cause) {
       setError(
@@ -758,85 +767,82 @@ export default function SpeakLab({ scope }: { scope: string }) {
               </button>
             )}
           </section>
-          <div className="speak-side">
-            <section className="speak-card speak-camera">
-              <h2>
-                <Sparkles size={18} /> Trình bày <span>(Ghi hình)</span>
-              </h2>
-              <div className="speak-video">
-                {media.stream ? (
-                  <video
-                    ref={live}
-                    autoPlay
-                    muted
-                    playsInline
-                    aria-label="Xem trước camera"
-                  />
-                ) : playback ? (
-                  <video
-                    src={playback}
-                    controls
-                    playsInline
-                    aria-label="Bản ghi luyện tập"
-                  />
-                ) : (
-                  <div className="speak-camera-empty">
-                    <Camera size={32} />
-                    <span>Camera và mic đang tắt</span>
-                  </div>
-                )}
-                {media.recording && <span className="speak-rec">● REC</span>}
-                <span className="speak-video-clock">
-                  {speakClock(
-                    round?.phase === 'presentation'
-                      ? seconds
-                      : session
-                        ? session.duration
-                        : data.settings.presentation,
-                  )}
-                </span>
-              </div>
-              {media.error && (
-                <p className="speak-muted" role="alert">
-                  {media.error}
-                </p>
+          <section className="speak-card speak-camera">
+            <h2>
+              <Sparkles size={18} /> Trình bày <span>(Ghi hình)</span>
+            </h2>
+            <div className="speak-video">
+              {media.stream ? (
+                <video
+                  ref={live}
+                  autoPlay
+                  muted
+                  playsInline
+                  aria-label="Xem trước camera"
+                />
+              ) : session?.video && playback ? (
+                <video
+                  src={playback}
+                  controls
+                  playsInline
+                  aria-label="Bản ghi luyện tập"
+                />
+              ) : (
+                <div className="speak-camera-empty">
+                  <Camera size={32} />
+                  <span>Camera và mic đang tắt</span>
+                </div>
               )}
-              <div className="speak-camera-actions">
-                {media.recording ? (
-                  <button
-                    className="speak-stop"
-                    aria-label="Dừng ghi hình và kết thúc"
-                    onClick={() => round && void finish(round)}
-                  >
-                    <Square size={17} />
-                  </button>
-                ) : media.stream ? (
-                  <button
-                    className="speak-secondary"
-                    onClick={() => void media.finish()}
-                  >
-                    <Camera size={16} /> Tắt camera và mic
-                  </button>
-                ) : (
-                  <button
-                    className="speak-secondary"
-                    disabled={media.requesting || finishing || !!session}
-                    onClick={() => void media.enable()}
-                  >
-                    <Camera size={16} />{' '}
-                    {media.requesting ? 'Đang xin quyền…' : 'Bật camera và mic'}
-                  </button>
+              {media.recording && <span className="speak-rec">● REC</span>}
+              <span className="speak-video-clock">
+                {speakClock(
+                  round?.phase === 'presentation'
+                    ? seconds
+                    : session
+                      ? session.duration
+                      : data.settings.presentation,
                 )}
-              </div>
-              {!media.stream && !session && (
-                <p className="speak-muted">
-                  Camera được bật theo lựa chọn của bạn. Bản ghi chỉ bắt đầu ở
-                  bước trình bày.
-                </p>
+              </span>
+            </div>
+            {media.error && (
+              <p className="speak-muted" role="alert">
+                {media.error}
+              </p>
+            )}
+            <div className="speak-camera-actions">
+              {media.recording ? (
+                <button
+                  className="speak-stop"
+                  aria-label="Dừng ghi hình và kết thúc"
+                  onClick={() => round && void finish(round)}
+                >
+                  <Square size={17} />
+                </button>
+              ) : media.stream ? (
+                <button
+                  className="speak-secondary"
+                  onClick={() => void media.finish()}
+                >
+                  <Camera size={16} /> Tắt camera và mic
+                </button>
+              ) : (
+                <button
+                  className="speak-secondary"
+                  disabled={media.requesting || finishing || !!session}
+                  onClick={() => void media.enable()}
+                >
+                  <Camera size={16} />{' '}
+                  {media.requesting ? 'Đang xin quyền…' : 'Bật camera và mic'}
+                </button>
               )}
-            </section>
-            <Feedback result={session?.feedback} available={provider} />
-          </div>
+            </div>
+            {!media.stream && !session && (
+              <p className="speak-muted">
+                Camera được bật theo lựa chọn của bạn. Bản ghi chỉ bắt đầu ở
+                bước trình bày.
+              </p>
+            )}
+          </section>
           {session && (
             <section className="speak-card speak-session-notes">
               <h2>
@@ -878,25 +884,24 @@ export default function SpeakLab({ scope }: { scope: string }) {
                 >
                   <Check size={16} /> Lưu ghi chú
                 </button>
-                <button
-                  className="speak-primary"
-                  disabled={
-                    provider !== true ||
-                    asking ||
-                    scope === 'guest' ||
-                    (!session.audio && transcript.trim().length < 12)
-                  }
-                  onClick={() => void review()}
-                >
-                  <Sparkles size={16} />{' '}
-                  {asking ? 'Đang nhận xét…' : 'Nhận xét bằng AI'}
-                </button>
+                {provider && scope !== 'guest' && (
+                  <button
+                    className="speak-primary"
+                    disabled={
+                      asking ||
+                      (!session.audio && transcript.trim().length < 12)
+                    }
+                    onClick={() => void review()}
+                  >
+                    <Sparkles size={16} />{' '}
+                    {asking ? 'Đang nhận xét…' : 'Nhận xét bằng AI'}
+                  </button>
+                )}
               </div>
-              {provider === true && (
+              {provider && scope !== 'guest' && (
                 <p className="speak-muted">
-                  {scope === 'guest'
-                    ? 'Đăng nhập để nhận xét bằng AI.'
-                    : 'Bấm nhận xét để gửi bản chép lời, hoặc âm thanh nếu chưa nhập lời. Video được giữ trong trình duyệt.'}
+                  Bấm nhận xét để gửi bản chép lời, hoặc âm thanh nếu chưa nhập
+                  lời. Video được giữ trong trình duyệt.
                 </p>
               )}
             </section>
@@ -967,6 +972,7 @@ export default function SpeakLab({ scope }: { scope: string }) {
                   {speakClock(item.duration)}
                 </small>
                 {item.notes && <p>{item.notes}</p>}
+                {item.feedback && <SavedFeedback result={item.feedback} />}
               </div>
               <div className="speak-actions">
                 <button
@@ -983,6 +989,16 @@ export default function SpeakLab({ scope }: { scope: string }) {
                 >
                   Luyện lại
                 </button>
+                {(item.video || item.audio) && (
+                  <button
+                    className="speak-secondary speak-delete-recording"
+                    disabled={deletingRecording}
+                    onClick={() => void deleteRecording(item)}
+                  >
+                    <Trash2 size={16} />{' '}
+                    {item.video ? 'Xóa video' : 'Xóa âm thanh'}
+                  </button>
+                )}
               </div>
             </article>
           ))}
