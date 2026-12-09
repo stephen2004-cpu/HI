@@ -13,6 +13,7 @@ export type MapNode = MapPoint & {
   parent?: string;
   collapsed?: boolean;
   image?: MapImageSize;
+  syncedImage?: string;
 };
 export type MapLink = { from: string; to: string };
 export type LifeMap = { version: 1; nodes: MapNode[]; links: MapLink[] };

@@ -200,10 +200,12 @@ export default function LifeMapBoard({
           if (typeof update === 'string') setNotice('');
         }
         return true;
-      } catch {
+      } catch (cause) {
         if (mounted.current)
           setError(
-            'Không lưu được Life Map. Hãy kiểm tra dung lượng trình duyệt rồi thử lại.',
+            cause instanceof Error
+              ? cause.message
+              : 'Không lưu được Life Map. Hãy kiểm tra dung lượng trình duyệt rồi thử lại.',
           );
         return false;
       }

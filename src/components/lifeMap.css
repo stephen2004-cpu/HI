@@ -39,6 +39,12 @@
   border-radius: 9px;
   background: #34251d;
 }
+.life-map-transfer-status {
+  margin: 0;
+  padding: 4px 8px;
+  color: var(--gold);
+  font-size: 12px;
+}
 .life-map-frame {
   display: flex;
   flex: 1;

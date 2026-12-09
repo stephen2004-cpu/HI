@@ -5,6 +5,7 @@ import { validHabit, mergeHabitDeletions, type Habit } from './habits';
 import { validReview, type Review } from './performance';
 import { documentKeys, scopedKey } from './workspaceStorage';
 import { emptyFlashcards, validFlashcards } from './flashcards';
+import { validLifeMapLibrary } from './lifeMapSync';
 export type Workspace = {
   timer: Saved;
   tasks: { version: 1; tasks: Task[] };
@@ -41,6 +42,8 @@ export function validWorkspace(x: unknown): x is Workspace {
       w.planner.preferences.blockMinutes <= 1440 &&
       (w.planner.preferences.flashcards === undefined ||
         validFlashcards(w.planner.preferences.flashcards)) &&
+      (w.planner.preferences.lifeMap === undefined ||
+        validLifeMapLibrary(w.planner.preferences.lifeMap)) &&
       w.habits.version === 1 &&
       Array.isArray(w.habits.habits) &&
       w.habits.habits.every(validHabit) &&

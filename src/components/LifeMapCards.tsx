@@ -27,6 +27,7 @@ import {
   type MapNode,
 } from '../lifeMap';
 import { readMapImage } from '../lifeMapStorage';
+import { safeMapImage } from '../lifeMapSync';
 
 const icons = {
   flag: Flag,
@@ -47,6 +48,7 @@ const colors: { id: MapColor; name: string }[] = [
 function MapImage({ scope, node }: { scope: string; node: MapNode }) {
   const [url, setUrl] = useState('');
   const [missing, setMissing] = useState(false);
+  const fallback = safeMapImage(node.syncedImage) ? node.syncedImage : '';
   useEffect(() => {
     let active = true;
     let objectUrl = '';
@@ -54,26 +56,26 @@ function MapImage({ scope, node }: { scope: string; node: MapNode }) {
       .then((file) => {
         if (!active) return;
         if (!file) {
-          setMissing(true);
+          if (!fallback) setMissing(true);
           return;
         }
         objectUrl = URL.createObjectURL(file);
         setUrl(objectUrl);
       })
       .catch(() => {
-        if (active) setMissing(true);
+        if (active && !fallback) setMissing(true);
       });
     return () => {
       active = false;
       if (objectUrl) URL.revokeObjectURL(objectUrl);
     };
-  }, [scope, node.id]);
+  }, [scope, node.id, fallback]);
   return (
     <span className="life-map-media" style={{ height: node.image!.height }}>
-      {url && !missing && (
+      {(url || fallback) && !missing && (
         <img
           alt=""
-          src={url}
+          src={url || fallback}
           draggable={false}
           onError={() => setMissing(true)}
         />

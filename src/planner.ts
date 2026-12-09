@@ -2,6 +2,7 @@ import * as workspaceStorage from './workspaceStorage';
 import type { Task } from './tasks';
 import { groups } from './tasks';
 import { validFlashcards, type FlashLibrary } from './flashcards';
+import type { LifeMapLibrary } from './lifeMapSync';
 export type TimeBlock = {
   automaticTaskId?: string;
   recurringTaskId?: string;
@@ -23,6 +24,7 @@ export type Preferences = {
   weekStart: 0 | 1;
   blockMinutes: number;
   flashcards?: FlashLibrary;
+  lifeMap?: LifeMapLibrary;
 };
 export type Planner = {
   version: 1;

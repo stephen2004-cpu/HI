@@ -5,13 +5,17 @@ import {
   useState,
   type ReactNode,
 } from 'react';
-import { Pencil, Plus } from 'lucide-react';
+import { Download, Pencil, Plus, Upload } from 'lucide-react';
 import {
+  exportMaps,
+  importMaps,
   mapTabScope,
+  prepareAccountMaps,
   readMapTabs,
   updateMapTabs,
   type MapTabs,
 } from '../lifeMapStorage';
+import { downloadBackup } from '../workspaceStorage';
 import LifeMapBoard from './LifeMapBoard';
 import './lifeMap.css';
 
@@ -33,11 +37,23 @@ export default function LifeMap({
     null,
   );
   const [error, setError] = useState('');
+  const [transfer, setTransfer] = useState(false);
+  const [notice, setNotice] = useState('');
+  const importer = useRef<HTMLInputElement>(null);
   const closeExpanded = useCallback(() => setFullscreen(null), []);
 
   useEffect(() => {
     let active = true;
-    void readMapTabs(scope)
+    void prepareAccountMaps(scope)
+      .catch((cause: unknown) => {
+        if (active)
+          setError(
+            cause instanceof Error
+              ? cause.message
+              : 'Chưa đồng bộ bản đồ trên thiết bị.',
+          );
+      })
+      .then(() => readMapTabs(scope))
       .then((data) => {
         if (active) setMaps(data);
       })
@@ -90,8 +106,12 @@ export default function LifeMap({
       setMaps(next);
       setError('');
       return next;
-    } catch {
-      setError('Không lưu được thay đổi danh sách bản đồ.');
+    } catch (cause) {
+      setError(
+        cause instanceof Error
+          ? cause.message
+          : 'Không lưu được thay đổi danh sách bản đồ.',
+      );
       return null;
     }
   };
@@ -124,6 +144,27 @@ export default function LifeMap({
   };
 
   const active = maps?.tabs.find((tab) => tab.id === maps.active);
+  const transferMaps = async (file?: File) => {
+    if (transfer) return;
+    setTransfer(true);
+    setError('');
+    setNotice('');
+    try {
+      if (file) {
+        setMaps(await importMaps(scope, await file.text()));
+        setNotice('Đã nhập bản đồ vào tài khoản.');
+      } else {
+        downloadBackup(await exportMaps(scope), 'lbd-life-map.json');
+        setNotice('Đã xuất bản đồ.');
+      }
+    } catch (cause) {
+      setError(
+        cause instanceof Error ? cause.message : 'Chưa chuyển được bản đồ.',
+      );
+    } finally {
+      setTransfer(false);
+    }
+  };
   return (
     <section
       ref={panel}
@@ -135,6 +176,11 @@ export default function LifeMap({
       {error && (
         <p role="alert" className="life-map-error">
           {error}
+        </p>
+      )}
+      {notice && (
+        <p role="status" className="life-map-transfer-status">
+          {notice}
         </p>
       )}
       {active ? (
@@ -219,6 +265,40 @@ export default function LifeMap({
           >
             <Pencil size={15} />
           </button>
+          <button
+            type="button"
+            aria-label="Xuất bản đồ"
+            title="Xuất bản đồ"
+            disabled={transfer}
+            onClick={() => void transferMaps()}
+          >
+            <Download size={15} />
+          </button>
+          {scope !== 'guest' && (
+            <>
+              <button
+                type="button"
+                aria-label="Nhập bản đồ"
+                title="Nhập bản đồ"
+                disabled={transfer}
+                onClick={() => importer.current?.click()}
+              >
+                <Upload size={15} />
+              </button>
+              <input
+                ref={importer}
+                type="file"
+                accept=".json,application/json"
+                aria-label="Chọn tệp Life Map"
+                hidden
+                onChange={(event) => {
+                  const file = event.currentTarget.files?.[0];
+                  event.currentTarget.value = '';
+                  if (file) void transferMaps(file);
+                }}
+              />
+            </>
+          )}
         </div>
       )}
     </section>

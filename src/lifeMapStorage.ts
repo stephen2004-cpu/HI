@@ -1,4 +1,13 @@
 import { starterMap, type LifeMap } from './lifeMap';
+import {
+  compactMapImage,
+  lifeMapCloudBudget,
+  validLifeMapLibrary,
+  type LifeMapLibrary,
+  type SyncedMap,
+} from './lifeMapSync';
+import { loadPlanner, savePlanner } from './planner';
+import { workspaceUser } from './workspaceStorage';
 
 const databaseName = 'lbd-life-map';
 const historyLimit = 30;
@@ -6,6 +15,7 @@ export type MapHistory = {
   board: LifeMap;
   past: LifeMap[];
   future: LifeMap[];
+  revision?: string;
 };
 export type MapTabs = {
   active: string;
@@ -57,6 +67,7 @@ function storedHistory(value: LifeMap | MapHistory | undefined): MapHistory {
       board: storedBoard(value.board),
       past: value.past.map(storedBoard),
       future: value.future.map(storedBoard),
+      revision: value.revision,
     };
   return { board: storedBoard(value), past: [], future: [] };
 }
@@ -79,9 +90,17 @@ async function readRecord(store: string, key: IDBValidKey) {
 }
 
 export async function readLifeMap(scope: string) {
-  return storedHistory(
-    (await readRecord('boards', scope)) as LifeMap | MapHistory | undefined,
-  );
+  const raw = (await readRecord('boards', scope)) as
+    LifeMap | MapHistory | undefined;
+  const account = mapAccount(scope);
+  return account
+    ? currentMapHistory(
+        raw,
+        readAccountMaps(account.owner)?.maps.find(
+          (map) => map.id === account.tab,
+        ),
+      )
+    : storedHistory(raw);
 }
 
 export async function readMapImage(scope: string, id: string) {
@@ -91,11 +110,209 @@ export async function readMapImage(scope: string, id: string) {
 export const mapTabScope = (scope: string, tab: string) =>
   tab === 'life' ? scope : JSON.stringify([scope, tab]);
 
-export async function readMapTabs(scope: string): Promise<MapTabs> {
-  return (
-    ((await readRecord('boards', [scope, 'tabs'])) as MapTabs | undefined) ??
-    initialTabs
+function mapAccount(scope: string) {
+  const [owner, tab] = scope.startsWith('[')
+    ? (JSON.parse(scope) as [string, string])
+    : [scope, 'life'];
+  if (owner === 'guest') return null;
+  if (workspaceUser() !== owner) throw Error('Tài khoản Life Map đã thay đổi.');
+  return { owner, tab };
+}
+
+function plannerFor(owner: string) {
+  if (workspaceUser() !== owner) throw Error('Tài khoản Life Map đã thay đổi.');
+  const planner = loadPlanner();
+  if (planner.error) throw Error('Chưa mở được dữ liệu tài khoản Life Map.');
+  return planner.data;
+}
+
+function readAccountMaps(owner: string) {
+  const library = plannerFor(owner).preferences.lifeMap;
+  if (library && !validLifeMapLibrary(library))
+    throw Error('Dữ liệu Life Map trong tài khoản không hợp lệ.');
+  return library;
+}
+
+function publishMaps(owner: string, lifeMap: LifeMapLibrary) {
+  if (!validLifeMapLibrary(lifeMap))
+    throw Error('Không đọc được nội dung bản đồ.');
+  if (JSON.stringify(lifeMap).length > lifeMapCloudBudget)
+    throw Error(
+      'Life Map đã đến giới hạn đồng bộ ảnh. Bản đồ đã lưu vẫn được giữ.',
+    );
+  const planner = plannerFor(owner);
+  if (
+    !savePlanner({
+      ...planner,
+      preferences: { ...planner.preferences, lifeMap },
+    })
+  )
+    throw Error('Chưa lưu được bản đồ vào tài khoản trên trình duyệt.');
+  window.dispatchEvent(new Event('lbd-planner-updated'));
+}
+
+function currentMapHistory(
+  raw: LifeMap | MapHistory | undefined,
+  entry?: SyncedMap,
+): MapHistory {
+  const local = storedHistory(raw);
+  if (!entry || entry.revision === local.revision) return local;
+  return { board: entry.board, past: [], future: [], revision: entry.revision };
+}
+
+const defaultMaps = (): LifeMapLibrary => ({
+  version: 1,
+  maps: [{ ...initialTabs.tabs[0], revision: 'initial', board: starterMap }],
+});
+const readDeviceTabs = (scope: string) =>
+  readRecord('boards', [scope, 'tabs']) as Promise<MapTabs | undefined>;
+
+async function collectDeviceMaps(
+  scope: string,
+): Promise<LifeMapLibrary | undefined> {
+  const savedTabs = await readDeviceTabs(scope);
+  const root = await readRecord('boards', scope);
+  if (!root && !savedTabs) return undefined;
+  const maps = await Promise.all(
+    (savedTabs ?? initialTabs).tabs.map(async (tab): Promise<SyncedMap> => {
+      const key = mapTabScope(scope, tab.id);
+      const raw = (await readRecord('boards', key)) as
+        LifeMap | MapHistory | undefined;
+      const { board, revision } = storedHistory(raw);
+      return {
+        ...tab,
+        revision: revision ?? (raw ? crypto.randomUUID() : 'initial'),
+        board: {
+          ...board,
+          nodes: await Promise.all(
+            board.nodes.map(async (node) => {
+              if (!node.image || node.syncedImage) return node;
+              const file = await readMapImage(key, node.id);
+              if (!file)
+                throw Error(
+                  'Không tìm thấy ảnh gốc trong bản đồ trên thiết bị.',
+                );
+              return { ...node, syncedImage: await compactMapImage(file) };
+            }),
+          ),
+        },
+      };
+    }),
   );
+  return { version: 1, maps };
+}
+
+const preparing = new Map<string, Promise<void>>();
+export async function prepareAccountMaps(scope: string) {
+  const account = mapAccount(scope);
+  if (!account) return;
+  let pending = preparing.get(account.owner);
+  if (!pending) {
+    const owner = account.owner;
+    pending = liftDeviceMaps(owner).finally(() => preparing.delete(owner));
+    preparing.set(owner, pending);
+  }
+  await pending;
+}
+
+async function liftDeviceMaps(owner: string) {
+  const marker = [owner, 'account-sync-initialized'];
+  if (await readRecord('boards', marker)) return;
+  const local = await collectDeviceMaps(owner);
+  const db = await openDatabase();
+  await new Promise<void>((resolve, reject) => {
+    const transaction = db.transaction('boards', 'readwrite');
+    const boards = transaction.objectStore('boards');
+    const request = boards.get(marker);
+    request.onsuccess = () => {
+      try {
+        if (request.result) return;
+        const cloud = readAccountMaps(owner);
+        if (local) {
+          if (!cloud) publishMaps(owner, local);
+          else {
+            const { maps, active } = appendMaps(cloud, local, 'trên thiết bị');
+            if (active) publishMaps(owner, { ...cloud, maps });
+          }
+        }
+        boards.put(true, marker);
+      } catch (error) {
+        transaction.abort();
+        reject(error);
+      }
+    };
+    transaction.oncomplete = () => resolve();
+    transaction.onabort = () => reject(transaction.error);
+  });
+}
+
+function appendMaps(
+  saved: LifeMapLibrary,
+  incoming: LifeMapLibrary,
+  suffix: string,
+) {
+  const maps = [...saved.maps];
+  let active = '';
+  for (const map of incoming.maps) {
+    if (
+      maps.some((item) => item.revision === map.revision) ||
+      (map.id === 'life' && map.revision === 'initial')
+    )
+      continue;
+    const duplicate = maps.some((item) => item.id === map.id);
+    const id = duplicate ? crypto.randomUUID() : map.id;
+    maps.push({
+      ...map,
+      id,
+      title: duplicate ? `${map.title} (${suffix})` : map.title,
+    });
+    active = id;
+  }
+  return { maps, active };
+}
+
+export async function exportMaps(scope: string) {
+  const account = mapAccount(scope);
+  return (
+    (account && readAccountMaps(account.owner)) ||
+    (await collectDeviceMaps(scope)) ||
+    defaultMaps()
+  );
+}
+
+export async function importMaps(
+  scope: string,
+  file: string,
+): Promise<MapTabs> {
+  const account = mapAccount(scope);
+  if (!account) throw Error('Đăng nhập để nhập bản đồ vào tài khoản.');
+  const incoming: unknown = JSON.parse(file);
+  if (!validLifeMapLibrary(incoming))
+    throw Error('Không đọc được tệp Life Map.');
+  await prepareAccountMaps(scope);
+  const saved = readAccountMaps(account.owner) ?? defaultMaps();
+  const { maps, active } = appendMaps(saved, incoming, 'bản nhập');
+  if (active) publishMaps(account.owner, { ...saved, maps });
+  return active
+    ? updateMapTabs(scope, (current) => ({ ...current, active }))
+    : readMapTabs(scope);
+}
+
+export async function readMapTabs(scope: string): Promise<MapTabs> {
+  const local = await readDeviceTabs(scope);
+  const account = mapAccount(scope);
+  const library = account && readAccountMaps(account.owner);
+  return library ? visibleTabs(library, local) : (local ?? initialTabs);
+}
+
+function visibleTabs(library: LifeMapLibrary, local?: MapTabs): MapTabs {
+  const tabs = library.maps.map(({ id, title }) => ({ id, title }));
+  return {
+    tabs,
+    active: tabs.some((tab) => tab.id === local?.active)
+      ? local!.active
+      : tabs.at(-1)!.id,
+  };
 }
 
 export async function updateMapTabs(
@@ -103,6 +320,8 @@ export async function updateMapTabs(
   change: (current: MapTabs) => MapTabs,
   added?: string,
 ) {
+  const account = mapAccount(scope);
+  if (account) await prepareAccountMaps(scope);
   const db = await openDatabase();
   return new Promise<MapTabs>((resolve, reject) => {
     const transaction = db.transaction('boards', 'readwrite');
@@ -112,7 +331,34 @@ export async function updateMapTabs(
     let next: MapTabs;
     request.onsuccess = () => {
       try {
-        next = change(request.result ?? initialTabs);
+        const library =
+          account && (readAccountMaps(account.owner) ?? defaultMaps());
+        const current = library
+          ? visibleTabs(library, request.result)
+          : (request.result ?? initialTabs);
+        next = change(current);
+        if (
+          account &&
+          library &&
+          (added ||
+            next.tabs.some(
+              (tab, index) => tab.title !== current.tabs[index]?.title,
+            ))
+        ) {
+          publishMaps(account.owner, {
+            ...library,
+            maps: next.tabs.map((tab) => {
+              const old = library.maps.find((map) => map.id === tab.id);
+              return old
+                ? { ...old, title: tab.title }
+                : {
+                    ...tab,
+                    revision: crypto.randomUUID(),
+                    board: { version: 1, nodes: [], links: [] },
+                  };
+            }),
+          });
+        }
         if (added)
           store.add(
             { version: 1, nodes: [], links: [] },
@@ -134,6 +380,13 @@ export async function updateLifeMap(
   update: 'undo' | 'redo' | ((current: LifeMap) => LifeMap),
   newImages: { id: string; file: Blob }[] = [],
 ): Promise<MapHistory> {
+  const account = mapAccount(scope);
+  if (account) await prepareAccountMaps(scope);
+  const encoded = new Map<string, string>();
+  if (account) {
+    for (const { id, file } of newImages)
+      encoded.set(id, await compactMapImage(file));
+  }
   const db = await openDatabase();
   return new Promise((resolve, reject) => {
     // Read and write in one transaction so rapid changes and other tabs see the latest map.
@@ -144,7 +397,15 @@ export async function updateLifeMap(
     let next: MapHistory;
     request.onsuccess = () => {
       try {
-        const current = storedHistory(request.result);
+        const library =
+          account && (readAccountMaps(account.owner) ?? defaultMaps());
+        const entry =
+          account && library
+            ? library.maps.find((map) => map.id === account.tab)
+            : undefined;
+        if (account && !entry)
+          throw Error('Bản đồ này chưa có trong tài khoản.');
+        const current = currentMapHistory(request.result, entry);
         const { board, past, future } = current;
         next = current;
         if (update === 'undo') {
@@ -173,6 +434,25 @@ export async function updateLifeMap(
             };
         }
         if (next === current) return;
+        if (account && library && entry) {
+          const revision = crypto.randomUUID();
+          const board = encoded.size
+            ? {
+                ...next.board,
+                nodes: next.board.nodes.map((node) => {
+                  const data = encoded.get(node.id);
+                  return data ? { ...node, syncedImage: data } : node;
+                }),
+              }
+            : next.board;
+          next = { ...next, board, revision };
+          publishMaps(account.owner, {
+            ...library,
+            maps: library.maps.map((map) =>
+              map.id === entry.id ? { ...map, revision, board } : map,
+            ),
+          });
+        }
         // One blob can be shared by multiple history entries, including deleted images.
         const remaining = imageIds(next);
         for (const id of imageIds(current))
