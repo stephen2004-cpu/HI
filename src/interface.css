@@ -2242,6 +2242,25 @@ body:has(.app-shell--fixed) {
   margin: 0 0 6px;
   font-size: 12px;
 }
+.app-shell--life-map.app-shell--fixed {
+  grid-template:
+    'header workspace' auto
+    'rail workspace' minmax(0, 1fr)
+    / 155px minmax(0, 1fr);
+}
+.app-shell--life-map .header {
+  padding: 6px 8px;
+  border-inline-end: 1px solid var(--line);
+  background: #141510;
+}
+.app-shell--life-map .wordmark {
+  font-size: 14px;
+  letter-spacing: 0.4px;
+  white-space: nowrap;
+}
+.app-shell--life-map > main {
+  padding: 0;
+}
 .calendar-toolbar {
   display: flex;
   align-items: center;
@@ -2387,6 +2406,18 @@ body:has(.app-shell--fixed) {
   }
   .app-shell--fixed > main {
     padding: 6px 6px 8px;
+  }
+  .app-shell--life-map.app-shell--fixed {
+    grid-template:
+      'rail' auto
+      'workspace' minmax(0, 1fr)
+      / minmax(0, 1fr);
+  }
+  .app-shell--life-map .header {
+    display: none;
+  }
+  .app-shell--life-map.app-shell--fixed > main {
+    padding: 0;
   }
   .calendar-title h1 {
     font-size: 16px;

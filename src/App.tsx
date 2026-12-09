@@ -919,8 +919,18 @@ export default function App() {
     }
   };
   const onCalendar = screen === 'Lịch';
+  const onLifeMap = screen === 'Life Map';
   const fixedWorkspace =
-    onCalendar || ['Life Map', 'Flashcard', 'Speak Lab'].includes(screen);
+    onCalendar || onLifeMap || screen === 'Flashcard' || screen === 'Speak Lab';
+  const focusReturn = run && screen !== 'Focus' && (
+    <button
+      className={onLifeMap ? 'life-map-return' : 'running-banner'}
+      onClick={() => navigate('Focus')}
+    >
+      Focus {run.status === 'paused' ? 'tạm dừng' : 'đang chạy'} · {hh}:{mm}:
+      {ss} · Quay lại →
+    </button>
+  );
   const navigation = (
     <nav className="app-nav" aria-label="Điều hướng chính">
       {screens.map((item) => (
@@ -936,7 +946,7 @@ export default function App() {
   );
   return (
     <div
-      className={fixedWorkspace ? 'app-shell app-shell--fixed' : 'app-shell'}
+      className={`app-shell${fixedWorkspace ? ' app-shell--fixed' : ''}${onLifeMap ? ' app-shell--life-map' : ''}`}
     >
       <header className="header">
         <a href="#" className="wordmark" aria-label="LBD Focus trang chủ">
@@ -954,20 +964,22 @@ export default function App() {
             <small>BY LỘC BOY ĐẢO</small>
           </span>
         </a>
-        <div className="header-right">
-          <span className="local-badge">
-            <span />
-            Không gian của riêng bạn
-          </span>
-          <button
-            className={`icon-button ${notifications ? 'gold-text' : ''}`}
-            aria-label="Bật thông báo hệ thống"
-            onClick={notify}
-          >
-            <Bell size={18} />
-          </button>
-          <UserGuide />
-        </div>
+        {!onLifeMap && (
+          <div className="header-right">
+            <span className="local-badge">
+              <span />
+              Không gian của riêng bạn
+            </span>
+            <button
+              className={`icon-button ${notifications ? 'gold-text' : ''}`}
+              aria-label="Bật thông báo hệ thống"
+              onClick={notify}
+            >
+              <Bell size={18} />
+            </button>
+            <UserGuide />
+          </div>
+        )}
       </header>
       <div
         className={
@@ -995,12 +1007,7 @@ export default function App() {
           </div>
         )}
       </div>
-      {run && screen !== 'Focus' && (
-        <button className="running-banner" onClick={() => navigate('Focus')}>
-          Focus {run.status === 'paused' ? 'tạm dừng' : 'đang chạy'} · {hh}:{mm}
-          :{ss} · Quay lại →
-        </button>
-      )}
+      {!onLifeMap && focusReturn}
       <main ref={main}>
         {reviewState.error && (
           <p role="alert">
@@ -1065,11 +1072,12 @@ export default function App() {
           />
         )}
         {screen === 'Thói quen' && <HabitTracker connect={connectHabit} />}
-        {screen === 'Life Map' && (
+        {onLifeMap && (
           <Suspense fallback={<p role="status">Đang mở Life Map…</p>}>
             <LifeMap
               scope={workspaceUser() ?? 'guest'}
               openDeck={openFlashDeck}
+              focusReturn={focusReturn}
             />
           </Suspense>
         )}

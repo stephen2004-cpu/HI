@@ -525,3 +525,52 @@ test('detaches a selected image arrow without deleting the image, nodes, or othe
   await expect(first).toHaveCount(0);
   await expect(image.locator('img')).toBeVisible();
 });
+
+test('Life Map fills its workspace and shows the running Focus shortcut at the top left', async ({
+  page,
+}) => {
+  await page.goto('/#Focus');
+  await page.getByLabel('Giờ', { exact: true }).fill('0');
+  await page.getByLabel('Phút', { exact: true }).fill('10');
+  await page.getByLabel('Giây', { exact: true }).fill('0');
+  await page
+    .getByRole('button', { name: 'Bắt đầu tập trung', exact: true })
+    .click();
+  await expect(
+    page.getByRole('button', { name: 'Tạm dừng', exact: true }),
+  ).toBeVisible();
+  const navigation = page.getByRole('navigation', { name: 'Điều hướng chính' });
+  await navigation
+    .getByRole('button', { name: 'Life Map', exact: true })
+    .click();
+
+  const map = page.getByRole('region', { name: 'Life Map', exact: true });
+  const canvas = map.getByRole('region', { name: 'Bản đồ cuộc sống' });
+  const focusReturn = map.getByRole('button', {
+    name: /Focus đang chạy · \d\d:\d\d:\d\d · Quay lại/,
+  });
+  await expect(canvas).toBeVisible();
+  await expect(focusReturn).toBeVisible();
+  await expect(
+    map.getByText('Lưu trên trình duyệt này', { exact: true }),
+  ).toHaveCount(0);
+  await expect(
+    map.getByRole('tab', { name: 'Cuộc sống', exact: true }),
+  ).toBeVisible();
+
+  const workspace = (await map.boundingBox())!;
+  const board = (await canvas.boundingBox())!;
+  const shortcut = (await focusReturn.boundingBox())!;
+  expect(board.width).toBeGreaterThanOrEqual(workspace.width - 1);
+  expect(board.height).toBeGreaterThan(workspace.height * 0.65);
+  expect(shortcut.x - workspace.x).toBeLessThanOrEqual(10);
+  expect(shortcut.y - workspace.y).toBeLessThanOrEqual(10);
+
+  await focusReturn.click();
+  await expect(
+    navigation.getByRole('button', { name: 'Focus', exact: true }),
+  ).toHaveAttribute('aria-current', 'page');
+  await expect(
+    page.getByRole('button', { name: 'Tạm dừng', exact: true }),
+  ).toBeVisible();
+});

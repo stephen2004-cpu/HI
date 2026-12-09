@@ -1,4 +1,10 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import {
+  useCallback,
+  useEffect,
+  useRef,
+  useState,
+  type ReactNode,
+} from 'react';
 import { Pencil, Plus } from 'lucide-react';
 import {
   mapTabScope,
@@ -12,9 +18,11 @@ import './lifeMap.css';
 export default function LifeMap({
   scope,
   openDeck,
+  focusReturn,
 }: {
   scope: string;
   openDeck: (id: string) => boolean;
+  focusReturn?: ReactNode;
 }) {
   const panel = useRef<HTMLElement>(null);
   const [maps, setMaps] = useState<MapTabs | null>(null);
@@ -123,6 +131,7 @@ export default function LifeMap({
       data-fullscreen={fullscreen ?? undefined}
       aria-label="Life Map"
     >
+      <h1 className="life-map-title">Life Map</h1>
       {error && (
         <p role="alert" className="life-map-error">
           {error}
@@ -138,6 +147,7 @@ export default function LifeMap({
           closeExpanded={closeExpanded}
           toggleFullscreen={toggleFullscreen}
           openDeck={openDeck}
+          focusReturn={focusReturn}
         />
       ) : (
         !error && <p role="status">Đang mở Life Map…</p>

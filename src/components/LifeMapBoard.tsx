@@ -7,6 +7,7 @@ import {
   type CSSProperties,
   type PointerEvent as ReactPointerEvent,
   type RefObject,
+  type ReactNode,
 } from 'react';
 import {
   Focus,
@@ -92,6 +93,7 @@ export default function LifeMapBoard({
   closeExpanded,
   toggleFullscreen,
   openDeck,
+  focusReturn,
 }: {
   scope: string;
   panel: RefObject<HTMLElement | null>;
@@ -100,6 +102,7 @@ export default function LifeMapBoard({
   closeExpanded: () => void;
   toggleFullscreen: () => Promise<void>;
   openDeck: (id: string) => boolean;
+  focusReturn?: ReactNode;
 }) {
   const [history, setHistory] = useState<MapHistory | null>(null);
   const board = history?.board ?? null;
@@ -790,18 +793,6 @@ export default function LifeMapBoard({
       role="tabpanel"
       aria-labelledby={`map-tab-${tab}`}
     >
-      <header className="life-map-heading">
-        <div>
-          <h1 id="life-map-title">Life Map</h1>
-          <p>
-            Dán ảnh bằng <kbd>Ctrl</kbd> + <kbd>V</kbd> hoặc <kbd>⌘</kbd> +{' '}
-            <kbd>V</kbd>
-          </p>
-        </div>
-        <span className="life-map-local">
-          <i /> Lưu trên trình duyệt này
-        </span>
-      </header>
       {error && (
         <p className="life-map-error" role="alert">
           {error}
@@ -810,6 +801,7 @@ export default function LifeMapBoard({
       <div className="life-map-frame">
         <div className="life-map-toolbar" aria-label="Công cụ Life Map">
           <div className="life-map-tools">
+            {focusReturn}
             <button
               aria-pressed={mode === 'select'}
               aria-label="Chọn và kéo nút"
@@ -890,6 +882,7 @@ export default function LifeMapBoard({
             </button>
             <button
               className="life-map-add-image"
+              title="Thêm ảnh hoặc dán ảnh bằng ⌘V / Ctrl+V"
               disabled={!board || importing}
               onClick={() => filePicker.current?.click()}
             >
