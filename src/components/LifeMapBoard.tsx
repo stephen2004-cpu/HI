@@ -4,6 +4,7 @@ import {
   useLayoutEffect,
   useRef,
   useState,
+  type CSSProperties,
   type PointerEvent as ReactPointerEvent,
   type RefObject,
 } from 'react';
@@ -31,11 +32,13 @@ import {
   nearbyMapNode,
   nodeSize,
   removeMapNodes,
+  scaleMapImage,
   snapMapNode,
   visibleMapNodes,
   zoomMap,
   type LifeMap as MapData,
   type MapCamera,
+  type MapImageSize,
   type MapNode,
   type MapPoint,
 } from '../lifeMap';
@@ -58,6 +61,7 @@ type Gesture = {
   create: boolean;
   extend: boolean;
   moved: boolean;
+  imageSize?: MapImageSize;
 };
 type NodeMovement = {
   id: string;
@@ -101,6 +105,10 @@ export default function LifeMapBoard({
   const [draft, setDraft] = useState<MapNode | null>(null);
   const [mode, setMode] = useState<'select' | 'pan' | 'link'>('select');
   const [moving, setMoving] = useState<NodeMovement | null>(null);
+  const [resizing, setResizing] = useState<{
+    id: string;
+    image: MapImageSize;
+  } | null>(null);
   const [selectionBox, setSelectionBox] = useState<SelectionBox | null>(null);
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
@@ -135,9 +143,14 @@ export default function LifeMapBoard({
   }, [scope]);
 
   const visible = board ? visibleMapNodes(board) : [];
-  const bounds = mapBounds(visible);
+  const sized = resizing
+    ? visible.map((node) =>
+        node.id === resizing.id ? { ...node, image: resizing.image } : node,
+      )
+    : visible;
+  const bounds = mapBounds(sized);
   const snapTarget = visible.find((node) => node.id === moving?.target);
-  const painted = visible.map((node) => {
+  const painted = sized.map((node) => {
     const point = moving?.points.get(node.id);
     return point
       ? {
@@ -213,6 +226,12 @@ export default function LifeMapBoard({
       )
         return;
       if (event.key === 'Escape') {
+        if (gesture.current?.imageSize) {
+          event.preventDefault();
+          gesture.current = null;
+          setResizing(null);
+          return;
+        }
         if (fullscreen === 'expanded') closeExpanded();
         setEditing('');
         setDraft(null);
@@ -500,6 +519,26 @@ export default function LifeMapBoard({
         ),
       };
     });
+  const resizeImage = (
+    id: string,
+    adjust: (size: MapImageSize) => MapImageSize,
+  ) =>
+    commit((current) => {
+      const node = current.nodes.find((item) => item.id === id);
+      if (!node?.image) return current;
+      const image = adjust(node.image);
+      if (
+        node.image.width === image.width &&
+        node.image.height === image.height
+      )
+        return current;
+      return {
+        ...current,
+        nodes: current.nodes.map((item) =>
+          item.id === id ? { ...item, image } : item,
+        ),
+      };
+    });
   const connect = async (from: string, to: string) => {
     const ok = await commit((current) => addMapLink(current, from, to));
     if (ok) {
@@ -523,8 +562,13 @@ export default function LifeMapBoard({
     setEditing('');
   };
 
-  const begin = (event: ReactPointerEvent<HTMLElement>, node?: MapNode) => {
-    if (!board || event.button !== 0 || !event.isPrimary) return;
+  const begin = (
+    event: ReactPointerEvent<HTMLElement>,
+    node?: MapNode,
+    resize = false,
+  ) => {
+    if (!board || gesture.current || event.button !== 0 || !event.isPrimary)
+      return;
     if (!node && (event.target as Element).closest('button')) return;
     skipClick.current = false;
     if (node && mode === 'link') return;
@@ -544,6 +588,7 @@ export default function LifeMapBoard({
       create: !node && mode === 'select',
       extend: event.shiftKey || event.metaKey || event.ctrlKey,
       moved: false,
+      imageSize: resize ? movingNode?.image : undefined,
     };
     if (!node) viewport.current?.focus({ preventScroll: true });
     event.currentTarget.setPointerCapture(event.pointerId);
@@ -562,6 +607,14 @@ export default function LifeMapBoard({
     if (!action.moved) setEditing('');
     action.moved = true;
     const view = action.camera;
+    if (action.imageSize && action.node?.image) {
+      const { width, height } = action.node.image;
+      const delta =
+        (dx * width + dy * height) / (view.zoom * (width ** 2 + height ** 2));
+      action.imageSize = scaleMapImage(action.node.image, 1 + delta);
+      setResizing({ id: action.node.id, image: action.imageSize });
+      return;
+    }
     if (action.box) {
       const x = action.start.x - viewportBounds.left,
         y = action.start.y - viewportBounds.top;
@@ -629,6 +682,15 @@ export default function LifeMapBoard({
     const action = gesture.current;
     if (!action || action.pointer !== event.pointerId) return;
     gesture.current = null;
+    if (action.imageSize && action.node) {
+      const size = action.imageSize;
+      if (cancelled || !action.moved) setResizing(null);
+      else
+        void resizeImage(action.node.id, () => size).finally(() => {
+          setResizing((current) => (current?.image === size ? null : current));
+        });
+      return;
+    }
     const movement = latestMovement.current;
     latestMovement.current = null;
     setMoving(null);
@@ -816,10 +878,13 @@ export default function LifeMapBoard({
             role="region"
             aria-label="Bản đồ cuộc sống"
             tabIndex={0}
-            style={{
-              backgroundSize: `${Math.max(8, 24 * camera.zoom)}px ${Math.max(8, 24 * camera.zoom)}px`,
-              backgroundPosition: `${camera.x}px ${camera.y}px`,
-            }}
+            style={
+              {
+                backgroundSize: `${Math.max(8, 24 * camera.zoom)}px ${Math.max(8, 24 * camera.zoom)}px`,
+                backgroundPosition: `${camera.x}px ${camera.y}px`,
+                '--map-inverse-zoom': 1 / camera.zoom,
+              } as CSSProperties
+            }
             onPointerDown={begin}
             onPointerMove={move}
             onPointerUp={finish}
@@ -874,6 +939,22 @@ export default function LifeMapBoard({
                   onPointerDown={(event) => {
                     event.stopPropagation();
                     begin(event, node);
+                  }}
+                  onResizeStart={
+                    mode === 'select' &&
+                    selectedNode?.id === node.id &&
+                    node.image
+                      ? (event) => {
+                          event.stopPropagation();
+                          begin(event, node, true);
+                        }
+                      : undefined
+                  }
+                  onResizeKey={(factor) => {
+                    if (!gesture.current)
+                      void resizeImage(node.id, (size) =>
+                        scaleMapImage(size, factor),
+                      );
                   }}
                   onSelect={(keyboard, extend) =>
                     select(node, keyboard, extend)
@@ -957,7 +1038,7 @@ export default function LifeMapBoard({
                 viewBox={`${bounds.x - 30} ${bounds.y - 30} ${bounds.width + 60} ${bounds.height + 60}`}
                 aria-hidden="true"
               >
-                {visible.map((node) => (
+                {sized.map((node) => (
                   <rect
                     key={node.id}
                     x={node.x}

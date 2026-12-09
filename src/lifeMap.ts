@@ -1,4 +1,5 @@
 export type MapPoint = { x: number; y: number };
+export type MapImageSize = { width: number; height: number };
 export type MapColor = 'gold' | 'green' | 'blue' | 'rose' | 'neutral';
 export type MapIcon =
   'flag' | 'book' | 'briefcase' | 'heart' | 'coins' | 'people';
@@ -11,7 +12,7 @@ export type MapNode = MapPoint & {
   icon?: MapIcon;
   parent?: string;
   collapsed?: boolean;
-  image?: { width: number; height: number };
+  image?: MapImageSize;
 };
 export type MapLink = { from: string; to: string };
 export type LifeMap = { version: 1; nodes: MapNode[]; links: MapLink[] };
@@ -124,6 +125,13 @@ export function nodeSize(node: MapNode) {
     return { width: node.image.width, height: node.image.height + 38 };
   if (node.icon === 'flag') return { width: 220, height: 64 };
   return { width: node.icon ? 176 : 154, height: 52 };
+}
+
+export function scaleMapImage({ width, height }: MapImageSize, factor: number) {
+  const min = Math.max(72 / width, 42 / height);
+  const max = 8192 / Math.max(width, height);
+  const scale = Math.min(max, Math.max(min, factor));
+  return { width: width * scale, height: height * scale };
 }
 
 export function visibleMapNodes(board: LifeMap) {
@@ -278,9 +286,7 @@ export function zoomMap(camera: MapCamera, point: MapPoint, factor: number) {
   };
 }
 
-export function decodeMapImage(
-  file: Blob,
-): Promise<{ width: number; height: number }> {
+export function decodeMapImage(file: Blob): Promise<MapImageSize> {
   return new Promise((resolve, reject) => {
     const url = URL.createObjectURL(file);
     const image = new Image();

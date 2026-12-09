@@ -344,3 +344,108 @@ test('Life Map creates text at the click point, snaps nearby nodes and keeps map
   ).toBeVisible();
   await expect(canvas.locator('.life-map-cross-link')).toHaveCount(1);
 });
+
+test('resizes an image proportionally with mouse or touch, supports undo, and saves its size', async ({
+  page,
+  context,
+}, testInfo) => {
+  await page.goto('/#Life%20Map');
+  const canvas = page.getByRole('region', { name: 'Bản đồ cuộc sống' });
+  const photo = await page.evaluate(() => {
+    const image = document.createElement('canvas');
+    image.width = 80;
+    image.height = 50;
+    const brush = image.getContext('2d')!;
+    brush.fillStyle = '#e8bd72';
+    brush.fillRect(0, 0, image.width, image.height);
+    return image.toDataURL().split(',')[1];
+  });
+  await page.getByLabel('Chọn tệp ảnh', { exact: true }).setInputFiles({
+    name: 'Ảnh tùy chỉnh.png',
+    mimeType: 'image/png',
+    buffer: Buffer.from(photo, 'base64'),
+  });
+  const image = canvas.getByRole('button', {
+    name: 'Ảnh tùy chỉnh.png',
+    exact: true,
+  });
+  const card = image.locator('..');
+  const handle = canvas.getByRole('button', {
+    name: 'Đổi kích thước ảnh Ảnh tùy chỉnh.png',
+    exact: true,
+  });
+  await expect(handle).toBeVisible();
+  const dimensions = () =>
+    card.evaluate((element: HTMLElement) => ({
+      width: parseFloat(element.style.width),
+      height: parseFloat(
+        element.querySelector<HTMLElement>('.life-map-media')!.style.height,
+      ),
+      x: element.style.left,
+      y: element.style.top,
+    }));
+  const before = await dimensions();
+  const touch =
+    testInfo.project.name === 'mobile'
+      ? await context.newCDPSession(page)
+      : undefined;
+  const drag = async (dx: number, dy: number) => {
+    const box = (await handle.boundingBox())!;
+    const x = box.x + box.width / 2;
+    const y = box.y + box.height / 2;
+    if (touch) {
+      await touch.send('Input.dispatchTouchEvent', {
+        type: 'touchStart',
+        touchPoints: [{ x, y }],
+      });
+      for (let step = 1; step <= 5; step++) {
+        await touch.send('Input.dispatchTouchEvent', {
+          type: 'touchMove',
+          touchPoints: [{ x: x + (dx * step) / 5, y: y + (dy * step) / 5 }],
+        });
+      }
+      await touch.send('Input.dispatchTouchEvent', {
+        type: 'touchEnd',
+        touchPoints: [],
+      });
+    } else {
+      await page.mouse.move(x, y);
+      await page.mouse.down();
+      await page.mouse.move(x + dx, y + dy, { steps: 5 });
+      await page.mouse.up();
+    }
+  };
+
+  await drag(-32, -18);
+  await expect
+    .poll(async () => (await dimensions()).width)
+    .toBeLessThan(before.width - 10);
+  const small = await dimensions();
+  await drag(44, 12);
+  await expect
+    .poll(async () => (await dimensions()).width)
+    .toBeGreaterThan(small.width + 10);
+  const enlarged = await dimensions();
+  expect(enlarged.width / enlarged.height).toBeCloseTo(
+    before.width / before.height,
+    4,
+  );
+  expect(enlarged).toMatchObject({ x: before.x, y: before.y });
+  await expect(canvas.locator('.life-map-cross-link')).toHaveCount(0);
+
+  await page.getByRole('button', { name: 'Hoàn tác', exact: true }).click();
+  await expect.poll(dimensions).toEqual(small);
+  await page.getByRole('button', { name: 'Làm lại', exact: true }).click();
+  await expect.poll(dimensions).toEqual(enlarged);
+  await page.reload();
+  await expect(image).toBeVisible();
+  await expect.poll(dimensions).toEqual(enlarged);
+  await expect(card.locator('img')).toBeVisible();
+  if (!touch) {
+    await image.click();
+    await handle.press('ArrowLeft');
+    await expect
+      .poll(async () => (await dimensions()).width)
+      .toBeLessThan(enlarged.width);
+  }
+});

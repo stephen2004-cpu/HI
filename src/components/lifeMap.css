@@ -334,6 +334,35 @@
   right: 0;
   bottom: 7px;
 }
+.life-map-image-resize {
+  position: absolute;
+  top: 100%;
+  left: 100%;
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  padding: 0;
+  border: 1px solid #f5c879;
+  border-radius: 8px;
+  background: #352818;
+  color: #ffdf9b;
+  box-shadow: 0 2px 8px #0008;
+  cursor: nwse-resize;
+  touch-action: none;
+  transform-origin: 0 0;
+  transform: scale(var(--map-inverse-zoom, 1)) translate(-25%, -25%);
+}
+.life-map-image-resize:hover,
+.life-map-image-resize:focus-visible {
+  background: #654823;
+}
+@media (pointer: coarse) {
+  .life-map-image-resize {
+    width: 34px;
+    height: 34px;
+  }
+}
 .life-map-media {
   display: grid;
   place-items: center;

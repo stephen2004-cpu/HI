@@ -7,6 +7,7 @@ import {
   Heart,
   ImageOff,
   Minus,
+  MoveDiagonal2,
   Plus,
   Trash2,
   Users,
@@ -86,6 +87,8 @@ export function LifeMapCard({
   linkTarget,
   hasChildren,
   onPointerDown,
+  onResizeStart,
+  onResizeKey,
   onSelect,
   onEdit,
   onAdd,
@@ -97,6 +100,8 @@ export function LifeMapCard({
   linkTarget: boolean;
   hasChildren: boolean;
   onPointerDown: (event: PointerEvent<HTMLButtonElement>) => void;
+  onResizeStart?: (event: PointerEvent<HTMLButtonElement>) => void;
+  onResizeKey: (factor: number) => void;
   onSelect: (keyboard: boolean, extend: boolean) => void;
   onEdit: () => void;
   onAdd: () => void;
@@ -152,6 +157,26 @@ export function LifeMapCard({
           <Plus size={13} />
         </button>
       </div>
+      {onResizeStart && (
+        <button
+          type="button"
+          className="life-map-image-resize"
+          aria-label={`Đổi kích thước ảnh ${node.title}`}
+          title="Kéo để đổi kích thước ảnh, hoặc dùng phím mũi tên"
+          onPointerDown={onResizeStart}
+          onKeyDown={(event) => {
+            if (event.altKey || event.ctrlKey || event.metaKey) return;
+            const key = event.key;
+            if (!key.startsWith('Arrow')) return;
+            event.preventDefault();
+            onResizeKey(
+              key === 'ArrowRight' || key === 'ArrowDown' ? 1.1 : 1 / 1.1,
+            );
+          }}
+        >
+          <MoveDiagonal2 size={15} aria-hidden="true" />
+        </button>
+      )}
     </div>
   );
 }
