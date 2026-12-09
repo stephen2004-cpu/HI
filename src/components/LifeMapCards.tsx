@@ -1,4 +1,10 @@
-import { useEffect, useRef, useState, type PointerEvent } from 'react';
+import {
+  Fragment,
+  useEffect,
+  useRef,
+  useState,
+  type PointerEvent,
+} from 'react';
 import {
   BookOpen,
   Briefcase,
@@ -15,6 +21,7 @@ import {
 } from 'lucide-react';
 import {
   nodeSize,
+  sameMapLink,
   type MapColor,
   type MapLink,
   type MapNode,
@@ -185,10 +192,14 @@ export function LifeMapLinks({
   nodes,
   links,
   preview,
+  selected,
+  onSelect,
 }: {
   nodes: MapNode[];
   links: MapLink[];
   preview?: MapLink;
+  selected?: MapLink;
+  onSelect?: (link: MapLink) => void;
 }) {
   const byId = new Map(nodes.map((node) => [node.id, node]));
   const edges = [
@@ -199,7 +210,13 @@ export function LifeMapLinks({
     ...(preview ? [{ ...preview, cross: true }] : []),
   ];
   return (
-    <svg className="life-map-links" width="1" height="1" aria-hidden="true">
+    <svg
+      className="life-map-links"
+      width="1"
+      height="1"
+      role="group"
+      aria-label="Các liên kết trên bản đồ"
+    >
       <defs>
         <marker
           id="life-map-arrow"
@@ -213,7 +230,8 @@ export function LifeMapLinks({
           <path d="M 0 0 L 10 5 L 0 10 Z" />
         </marker>
       </defs>
-      {edges.map(({ from, to, cross }, index) => {
+      {edges.map((link, index) => {
+        const { from, to, cross } = link;
         const a = byId.get(from),
           b = byId.get(to);
         if (!a || !b) return null;
@@ -239,19 +257,41 @@ export function LifeMapLinks({
           const my = (ay + by) / 2;
           path = `M ${ax} ${ay} C ${ax + curve} ${my}, ${bx + curve} ${my}, ${bx} ${by}`;
         }
+        const active =
+          cross && !snapping && sameMapLink(selected ?? null, link);
         return (
-          <path
-            key={`${from}:${to}`}
-            d={path}
-            className={
-              snapping
-                ? 'life-map-snap-preview'
-                : cross
-                  ? 'life-map-cross-link'
-                  : undefined
-            }
-            markerEnd={cross ? 'url(#life-map-arrow)' : undefined}
-          />
+          <Fragment key={JSON.stringify([from, to])}>
+            <path
+              aria-hidden="true"
+              data-selected={active || undefined}
+              d={path}
+              className={
+                snapping
+                  ? 'life-map-snap-preview'
+                  : cross
+                    ? 'life-map-cross-link'
+                    : undefined
+              }
+              markerEnd={cross ? 'url(#life-map-arrow)' : undefined}
+            />
+            {cross && !snapping && onSelect && (
+              <path
+                className="life-map-link-hit"
+                d={path}
+                role="button"
+                tabIndex={0}
+                aria-label={`Liên kết ${a.title} đến ${b.title}`}
+                aria-pressed={active}
+                onPointerDown={(event) => event.stopPropagation()}
+                onClick={() => onSelect({ from, to })}
+                onKeyDown={(event) => {
+                  if (event.key !== 'Enter' && event.key !== ' ') return;
+                  event.preventDefault();
+                  onSelect({ from, to });
+                }}
+              />
+            )}
+          </Fragment>
         );
       })}
     </svg>

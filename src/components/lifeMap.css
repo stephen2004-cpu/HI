@@ -196,6 +196,17 @@
   stroke: #ecc97c;
   stroke-dasharray: 5 4;
 }
+.life-map-links path.life-map-cross-link[data-selected],
+.life-map-cross-link:has(+ .life-map-link-hit:is(:hover, :focus-visible)) {
+  stroke: #ffdf96;
+  stroke-width: 3;
+}
+.life-map-links > .life-map-link-hit {
+  stroke: transparent;
+  stroke-width: 24px;
+  pointer-events: stroke;
+  cursor: pointer;
+}
 .life-map-links path.life-map-snap-preview {
   stroke: #ffde96;
   stroke-dasharray: 4 4;

@@ -22,6 +22,7 @@ import {
   Plus,
   Redo2,
   Trash2,
+  Unlink2,
   Undo2,
 } from 'lucide-react';
 import {
@@ -31,7 +32,9 @@ import {
   mapBounds,
   nearbyMapNode,
   nodeSize,
+  removeMapLink,
   removeMapNodes,
+  sameMapLink,
   scaleMapImage,
   snapMapNode,
   visibleMapNodes,
@@ -39,6 +42,7 @@ import {
   type LifeMap as MapData,
   type MapCamera,
   type MapImageSize,
+  type MapLink,
   type MapNode,
   type MapPoint,
 } from '../lifeMap';
@@ -101,6 +105,7 @@ export default function LifeMapBoard({
   const board = history?.board ?? null;
   const [camera, setCamera] = useState<MapCamera>({ x: 0, y: 0, zoom: 1 });
   const [selected, setSelected] = useState<string[]>([]);
+  const [linkSelection, setLinkSelection] = useState<MapLink | null>(null);
   const [editing, setEditing] = useState('');
   const [draft, setDraft] = useState<MapNode | null>(null);
   const [mode, setMode] = useState<'select' | 'pan' | 'link'>('select');
@@ -164,6 +169,9 @@ export default function LifeMapBoard({
       ? visible.find((node) => node.id === selected[0])
       : undefined;
   const editingNode = visible.find((node) => node.id === editing);
+  const selectedLink = board?.links.find((link) =>
+    sameMapLink(linkSelection, link),
+  );
 
   useEffect(() => {
     if (!notice) return;
@@ -212,6 +220,17 @@ export default function LifeMapBoard({
     [commit],
   );
 
+  const unlink = useCallback(
+    async (link: MapLink) => {
+      if (!(await commit((current) => removeMapLink(current, link)))) return;
+      setLinkSelection((current) =>
+        sameMapLink(current, link) ? null : current,
+      );
+      setNotice('Đã gỡ liên kết. Dùng Hoàn tác để khôi phục.');
+    },
+    [commit],
+  );
+
   useEffect(() => {
     if (!board) return;
     const shortcut = (event: KeyboardEvent) => {
@@ -236,6 +255,7 @@ export default function LifeMapBoard({
         setEditing('');
         setDraft(null);
         setSelected([]);
+        setLinkSelection(null);
         setMode('select');
         return;
       }
@@ -249,7 +269,7 @@ export default function LifeMapBoard({
         event.preventDefault();
         void commit(event.shiftKey || key === 'y' ? 'redo' : 'undo');
       } else if (
-        selected.length &&
+        (selectedLink || selected.length) &&
         !event.repeat &&
         !event.ctrlKey &&
         !event.metaKey &&
@@ -257,12 +277,23 @@ export default function LifeMapBoard({
         (key === 'delete' || key === 'backspace')
       ) {
         event.preventDefault();
-        void remove(selected);
+        if (selectedLink) void unlink(selectedLink);
+        else void remove(selected);
       }
     };
     window.addEventListener('keydown', shortcut);
     return () => window.removeEventListener('keydown', shortcut);
-  }, [!!board, fullscreen, closeExpanded, selected, commit, remove, panel]);
+  }, [
+    !!board,
+    fullscreen,
+    closeExpanded,
+    selected,
+    selectedLink,
+    commit,
+    remove,
+    unlink,
+    panel,
+  ]);
 
   const fit = (onOpen = false) => {
     if (!viewport.current) return;
@@ -376,6 +407,7 @@ export default function LifeMapBoard({
             images,
           )
         ) {
+          setLinkSelection(null);
           setSelected([nodes.at(-1)!.id]);
           setMode('select');
           setNotice(`Đã thêm ${nodes.length} ảnh.`);
@@ -461,6 +493,7 @@ export default function LifeMapBoard({
       };
     });
     if (ok) {
+      setLinkSelection(null);
       setSelected([id]);
       setEditing(id);
       setMode('select');
@@ -468,6 +501,7 @@ export default function LifeMapBoard({
   };
 
   const edit = (node: MapNode) => {
+    setLinkSelection(null);
     setSelected([node.id]);
     setEditing(node.id);
   };
@@ -552,6 +586,7 @@ export default function LifeMapBoard({
       void connect(selectedNode.id, node.id);
       return;
     }
+    setLinkSelection(null);
     setSelected((current) =>
       extend && mode === 'select'
         ? current.includes(node.id)
@@ -570,6 +605,7 @@ export default function LifeMapBoard({
     if (!board || gesture.current || event.button !== 0 || !event.isPrimary)
       return;
     if (!node && (event.target as Element).closest('button')) return;
+    setLinkSelection(null);
     skipClick.current = false;
     if (node && mode === 'link') return;
     const movingNode = mode === 'pan' ? undefined : node;
@@ -786,7 +822,10 @@ export default function LifeMapBoard({
               aria-pressed={mode === 'pan'}
               aria-label="Kéo bản đồ"
               title="Kéo bản đồ"
-              onClick={() => setMode(mode === 'pan' ? 'select' : 'pan')}
+              onClick={() => {
+                setLinkSelection(null);
+                setMode(mode === 'pan' ? 'select' : 'pan');
+              }}
             >
               <Hand size={17} />
             </button>
@@ -796,9 +835,19 @@ export default function LifeMapBoard({
             <button
               aria-pressed={mode === 'link'}
               disabled={!board}
-              onClick={() => setMode(mode === 'link' ? 'select' : 'link')}
+              onClick={() => {
+                setLinkSelection(null);
+                setMode(mode === 'link' ? 'select' : 'link');
+              }}
             >
               <Link2 size={17} /> Liên kết
+            </button>
+            <button
+              disabled={!selectedLink}
+              title="Chọn mũi tên nét đứt để gỡ liên kết (Delete)"
+              onClick={() => selectedLink && void unlink(selectedLink)}
+            >
+              <Unlink2 size={17} /> Gỡ liên kết
             </button>
             <button
               disabled={!selectedNode}
@@ -917,6 +966,18 @@ export default function LifeMapBoard({
                 <LifeMapLinks
                   nodes={draft ? [...painted, draft] : painted}
                   links={board.links}
+                  selected={selectedLink}
+                  onSelect={
+                    mode === 'select' && !draft
+                      ? (link) => {
+                          if (gesture.current) return;
+                          setLinkSelection(link);
+                          setSelected([]);
+                          setEditing('');
+                          setNotice('');
+                        }
+                      : undefined
+                  }
                   preview={
                     moving?.target
                       ? { from: moving.id, to: moving.target }
@@ -1004,10 +1065,12 @@ export default function LifeMapBoard({
                   : 'Chọn nút bắt đầu.'
                 : !board && !error
                   ? 'Đang mở Life Map…'
-                  : notice ||
-                    (selected.length > 1
-                      ? `Đã chọn ${selected.length} mục`
-                      : '')}
+                  : selectedLink
+                    ? 'Đã chọn mũi tên. Bấm Gỡ liên kết hoặc nhấn Delete.'
+                    : notice ||
+                      (selected.length > 1
+                        ? `Đã chọn ${selected.length} mục`
+                        : '')}
           </div>
           {board && (
             <button

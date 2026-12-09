@@ -163,6 +163,15 @@ export function addMapLink(board: LifeMap, from: string, to: string) {
   return { ...board, links: [...board.links, { from, to }] };
 }
 
+export function sameMapLink(a: MapLink | null, b: MapLink) {
+  return a?.from === b.from && a.to === b.to;
+}
+
+export function removeMapLink(board: LifeMap, link: MapLink) {
+  const links = board.links.filter((item) => !sameMapLink(item, link));
+  return links.length === board.links.length ? board : { ...board, links };
+}
+
 export function removeMapNodes(board: LifeMap, ids: string[]) {
   const selection = new Set(ids);
   const removed = new Map(

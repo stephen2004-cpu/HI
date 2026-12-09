@@ -449,3 +449,79 @@ test('resizes an image proportionally with mouse or touch, supports undo, and sa
       .toBeLessThan(enlarged.width);
   }
 });
+
+test('detaches a selected image arrow without deleting the image, nodes, or other links', async ({
+  page,
+}, testInfo) => {
+  await page.goto('/#Life%20Map');
+  const canvas = page.getByRole('region', { name: 'Bản đồ cuộc sống' });
+  const thinking = canvas.getByRole('button', { name: 'Tư duy', exact: true });
+  const project = canvas.getByRole('button', { name: 'Dự án', exact: true });
+  await expect(thinking).toBeVisible();
+  await page.getByRole('button', { name: 'Vừa màn hình', exact: true }).click();
+  await page.getByLabel('Chọn tệp ảnh', { exact: true }).setInputFiles({
+    name: 'Ảnh liên kết.png',
+    mimeType: 'image/png',
+    buffer: png,
+  });
+  const image = canvas.getByRole('button', {
+    name: 'Ảnh liên kết.png',
+    exact: true,
+  });
+  await expect(image).toHaveAttribute('aria-pressed', 'true');
+  const connect = page.getByRole('button', { name: 'Liên kết', exact: true });
+  await connect.click();
+  await thinking.click();
+  const first = canvas.getByRole('button', {
+    name: 'Liên kết Ảnh liên kết.png đến Tư duy',
+    exact: true,
+  });
+  await expect(first).toHaveCount(1);
+  await connect.click();
+  await project.click();
+  const second = canvas.getByRole('button', {
+    name: 'Liên kết Ảnh liên kết.png đến Dự án',
+    exact: true,
+  });
+  await expect(second).toHaveCount(1);
+  const unlink = page.getByRole('button', { name: 'Gỡ liên kết', exact: true });
+  await expect(unlink).toBeDisabled();
+
+  const point = await first.evaluate((path: SVGPathElement) => {
+    const matrix = path.getScreenCTM()!;
+    for (const fraction of [0.5, 0.65, 0.35, 0.8]) {
+      const { x, y } = path
+        .getPointAtLength(path.getTotalLength() * fraction)
+        .matrixTransform(matrix);
+      if (document.elementFromPoint(x, y) === path) return { x, y };
+    }
+    throw Error('The link must have a clickable segment between the nodes.');
+  });
+  if (testInfo.project.name === 'mobile')
+    await page.touchscreen.tap(point.x, point.y);
+  else await page.mouse.click(point.x, point.y);
+  await expect(first).toHaveAttribute('aria-pressed', 'true');
+  await expect(image).toHaveAttribute('aria-pressed', 'false');
+  await expect(
+    canvas.getByRole('textbox', { name: 'Tên nút mới' }),
+  ).toHaveCount(0);
+  await unlink.click();
+  await expect(first).toHaveCount(0);
+  await expect(second).toHaveCount(1);
+  await expect(image.locator('img')).toBeVisible();
+  await expect(thinking).toBeVisible();
+  await expect(project).toBeVisible();
+  await expect(
+    page.getByText('Đã gỡ liên kết. Dùng Hoàn tác để khôi phục.'),
+  ).toBeVisible();
+  await page.getByRole('button', { name: 'Hoàn tác', exact: true }).click();
+  await expect(first).toHaveCount(1);
+  await first.press('Enter');
+  await expect(first).toHaveAttribute('aria-pressed', 'true');
+  await page.keyboard.press('Delete');
+  await expect(first).toHaveCount(0);
+  await page.reload();
+  await expect(second).toHaveCount(1);
+  await expect(first).toHaveCount(0);
+  await expect(image.locator('img')).toBeVisible();
+});
