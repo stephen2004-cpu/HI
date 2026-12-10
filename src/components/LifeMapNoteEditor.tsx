@@ -10,6 +10,7 @@ import {
 import { clipboardMapImages, type MapNode } from '../lifeMap';
 import { writeMapNote } from '../lifeMapNote';
 import { compactMapImage } from '../lifeMapSync';
+import LifeMapNoteImageHandle from './LifeMapNoteImageHandle';
 
 const tools = [
   { command: 'bold', label: 'In đậm', Icon: Bold },
@@ -35,6 +36,10 @@ export default function LifeMapNoteEditor({
     content: node.noteContent,
   }));
   const [error, setError] = useState('');
+  const [selectedImage, setSelectedImage] = useState<HTMLImageElement | null>(
+    null,
+  );
+  const frame = useRef<HTMLDivElement>(null);
   const caret = useRef<Range | null>(null);
   const filePicker = useRef<HTMLInputElement>(null);
   const importing = useRef(false);
@@ -89,7 +94,11 @@ export default function LifeMapNoteEditor({
           const image = [...editor.current.querySelectorAll('img')].find(
             (item) => item.src === result.value && !item.alt,
           );
-          if (image) image.alt = 'Ảnh trong ghi chú';
+          if (image) {
+            image.alt = 'Ảnh trong ghi chú';
+            image.draggable = false;
+            setSelectedImage(image);
+          }
         }
       }
       if (results.some((result) => result.status === 'rejected'))
@@ -151,37 +160,51 @@ export default function LifeMapNoteEditor({
           }}
         />
       </div>
-      <div
-        ref={editor}
-        className="life-map-note-editor"
-        role="textbox"
-        aria-multiline="true"
-        aria-labelledby="life-map-note-label"
-        contentEditable
-        suppressContentEditableWarning
-        onBlur={rememberCaret}
-        onMouseUp={rememberCaret}
-        onKeyUp={rememberCaret}
-        onPaste={(event) => {
-          event.preventDefault();
-          event.stopPropagation();
-          rememberCaret();
-          const files = clipboardMapImages(event.clipboardData);
-          if (files.length) void addImages(files);
-          else if (!busy)
-            apply('insertText', event.clipboardData.getData('text/plain'));
-        }}
-        onDragOver={(event) => {
-          event.preventDefault();
-          event.stopPropagation();
-        }}
-        onDrop={(event) => {
-          event.preventDefault();
-          event.stopPropagation();
-          rememberCaret();
-          void addImages(clipboardMapImages(event.dataTransfer));
-        }}
-      />
+      <div className="life-map-note-frame" ref={frame}>
+        <div
+          ref={editor}
+          className="life-map-note-editor"
+          role="textbox"
+          aria-multiline="true"
+          aria-labelledby="life-map-note-label"
+          contentEditable
+          suppressContentEditableWarning
+          onBlur={rememberCaret}
+          onMouseUp={rememberCaret}
+          onKeyUp={rememberCaret}
+          onClick={(event) =>
+            setSelectedImage(
+              event.target instanceof HTMLImageElement ? event.target : null,
+            )
+          }
+          onPaste={(event) => {
+            event.preventDefault();
+            event.stopPropagation();
+            rememberCaret();
+            const files = clipboardMapImages(event.clipboardData);
+            if (files.length) void addImages(files);
+            else if (!busy)
+              apply('insertText', event.clipboardData.getData('text/plain'));
+          }}
+          onDragOver={(event) => {
+            event.preventDefault();
+            event.stopPropagation();
+          }}
+          onDrop={(event) => {
+            event.preventDefault();
+            event.stopPropagation();
+            rememberCaret();
+            void addImages(clipboardMapImages(event.dataTransfer));
+          }}
+        />
+        {selectedImage && (
+          <LifeMapNoteImageHandle
+            image={selectedImage}
+            frame={frame}
+            editor={editor}
+          />
+        )}
+      </div>
       {busy && <span role="status">Đang thêm ảnh vào ghi chú…</span>}
       {error && (
         <span className="life-map-note-error" role="alert">

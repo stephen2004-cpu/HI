@@ -33,10 +33,12 @@ import {
 import {
   readSpeakData,
   saveSpeakSession,
+  seedSpeakOutline,
   updateSpeakData,
 } from '../speakStorage';
 import { supabase } from '../supabase';
 import useSpeakMedia from '../useSpeakMedia';
+import SpeakPracticeNotes from './SpeakPracticeNotes';
 import './speakLab.css';
 
 type Round = SpeakSettings & {
@@ -279,6 +281,10 @@ export default function SpeakLab({ scope }: { scope: string }) {
       return;
     }
     const time = Date.now();
+    if (!topic && !session)
+      void seedSpeakOutline(scope, picked).catch(() =>
+        setError('Chưa chép được dàn ý chung vào chủ đề này.'),
+      );
     const { preparation, presentation } = data.settings;
     lastOpened.current = '';
     setSession(null);
@@ -842,6 +848,10 @@ export default function SpeakLab({ scope }: { scope: string }) {
                 bước trình bày.
               </p>
             )}
+            <SpeakPracticeNotes
+              scope={scope}
+              topic={round?.topic ?? session?.topic ?? ''}
+            />
           </section>
           {session && (
             <section className="speak-card speak-session-notes">

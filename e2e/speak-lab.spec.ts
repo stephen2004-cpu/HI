@@ -1,5 +1,82 @@
 import { expect, test } from '@playwright/test';
 
+test('keeps a resizable outline under the camera through preparation, presentation and retry', async ({
+  page,
+}, info) => {
+  await page.route('**/api/speak-feedback', (route) =>
+    route.fulfill({ json: { available: false } }),
+  );
+  await page.goto('/#Speak%20Lab');
+  const outline = page.getByRole('region', { name: 'Ghi chú luyện nói' });
+  await expect(
+    page
+      .locator('.speak-camera')
+      .getByRole('region', { name: 'Ghi chú luyện nói' }),
+  ).toBeVisible();
+  const hook = outline.getByLabel('Hook', { exact: true });
+  const point = outline.getByLabel('Ý 1', { exact: true });
+  const example = outline.getByLabel('Ví dụ 1', { exact: true });
+  await hook.fill('Bạn đã thử đổi cách luyện chưa?');
+  await point.fill('Chuẩn bị trước khi tập.');
+  await example.fill('Dành năm phút để khởi động.');
+  await outline.getByRole('button', { name: 'Thu gọn ghi chú' }).click();
+  await expect(hook).toBeHidden();
+  await outline.getByRole('button', { name: 'Mở ghi chú' }).click();
+  await expect(example).toHaveValue('Dành năm phút để khởi động.');
+
+  const grip = outline.getByRole('separator', {
+    name: 'Đổi chiều cao ghi chú',
+  });
+  await grip.evaluate((element) => element.scrollIntoView({ block: 'center' }));
+  const size = Number(await grip.getAttribute('aria-valuenow'));
+  const rect = (await grip.boundingBox())!;
+  const x = rect.x + rect.width / 2;
+  const y = rect.y + rect.height / 2;
+  if (info.project.name === 'mobile') {
+    const session = await page.context().newCDPSession(page);
+    try {
+      await session.send('Input.dispatchTouchEvent', {
+        type: 'touchStart',
+        touchPoints: [{ x, y }],
+      });
+      await session.send('Input.dispatchTouchEvent', {
+        type: 'touchMove',
+        touchPoints: [{ x, y: y + 72 }],
+      });
+      await session.send('Input.dispatchTouchEvent', {
+        type: 'touchEnd',
+        touchPoints: [],
+      });
+    } finally {
+      await session.detach();
+    }
+  } else {
+    await page.mouse.move(x, y);
+    await page.mouse.down();
+    await page.mouse.move(x, y + 72, { steps: 6 });
+    await page.mouse.up();
+  }
+  await expect(grip).toHaveAttribute('aria-valuenow', String(size + 72));
+  await grip.press('ArrowUp');
+  await expect(grip).toHaveAttribute('aria-valuenow', String(size + 48));
+  await page.getByRole('button', { name: 'Bắt đầu', exact: true }).click();
+  await expect(hook).toHaveValue('Bạn đã thử đổi cách luyện chưa?');
+  await expect(point).toHaveValue('Chuẩn bị trước khi tập.');
+  await page.getByRole('button', { name: 'Trình bày ngay' }).click();
+  await hook.fill('Hook đã chỉnh khi đang trình bày.');
+  await expect(example).toHaveValue('Dành năm phút để khởi động.');
+  await page
+    .getByRole('button', { name: 'Kết thúc phiên', exact: true })
+    .click();
+  await expect(page.getByLabel('Ghi chú buổi luyện')).toHaveValue('');
+  await page.reload();
+  await expect(hook).toHaveValue('Bạn đã thử đổi cách luyện chưa?');
+  await page.getByRole('button', { name: 'Lịch sử', exact: true }).click();
+  await page.getByRole('button', { name: 'Luyện lại', exact: true }).click();
+  await expect(hook).toHaveValue('Hook đã chỉnh khi đang trình bày.');
+  await expect(example).toHaveValue('Dành năm phút để khởi động.');
+});
+
 test('deduplicates pasted topics, runs both timers, saves notes and retries after reload', async ({
   page,
 }) => {

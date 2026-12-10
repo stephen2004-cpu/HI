@@ -1,5 +1,20 @@
 export const speakDefaults = { preparation: 30, presentation: 120 };
 export type SpeakSettings = typeof speakDefaults;
+
+export const speakOutlineFields = [
+  { key: 'hook', name: 'Hook', hint: 'Câu mở đầu để thu hút người nghe' },
+  { key: 'point1', name: 'Ý 1', hint: 'Luận điểm đầu tiên' },
+  { key: 'example1', name: 'Ví dụ 1', hint: 'Chi tiết minh họa cho ý 1' },
+  { key: 'point2', name: 'Ý 2', hint: 'Luận điểm tiếp theo' },
+  { key: 'example2', name: 'Ví dụ 2', hint: 'Chi tiết minh họa cho ý 2' },
+  { key: 'point3', name: 'Ý 3', hint: 'Luận điểm cuối' },
+  { key: 'example3', name: 'Ví dụ 3', hint: 'Chi tiết minh họa cho ý 3' },
+  { key: 'closing', name: 'Tổng kết', hint: 'Thông điệp muốn người nghe nhớ' },
+] as const;
+
+export type SpeakOutline = Partial<
+  Record<(typeof speakOutlineFields)[number]['key'], string>
+>;
 export const speakTopics = [
   'Tại sao việc tập bổ trợ lại quan trọng với người chơi cầu lông?',
   'Làm thế nào để duy trì thói quen đọc sách?',

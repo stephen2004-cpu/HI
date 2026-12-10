@@ -5,6 +5,79 @@ const png = Buffer.from(
   'base64',
 );
 
+test('resizes inline note images proportionally and restores the saved display size', async ({
+  page,
+}) => {
+  await page.goto('/#Life%20Map');
+  const node = page.getByRole('button', {
+    name: 'Cuộc sống của tôi',
+    exact: true,
+  });
+  const open = async () => {
+    await node.click();
+    await page
+      .getByRole('button', { name: 'Sửa nút đã chọn', exact: true })
+      .click();
+  };
+  await open();
+  const file = await page.evaluate(() => {
+    const canvas = document.createElement('canvas');
+    canvas.width = 640;
+    canvas.height = 320;
+    const ink = canvas.getContext('2d')!;
+    ink.fillStyle = '#ad823d';
+    ink.fillRect(0, 0, canvas.width, canvas.height);
+    return canvas.toDataURL().split(',')[1];
+  });
+  const note = page.getByRole('textbox', { name: 'Ghi chú', exact: true });
+  await note.fill('Sơ đồ chiến thuật');
+  await note.press('End');
+  await note.press('Enter');
+  await page
+    .getByLabel('Chọn ảnh ghi chú', { exact: true })
+    .setInputFiles({
+      name: 'chien-thuat.png',
+      mimeType: 'image/png',
+      buffer: Buffer.from(file, 'base64'),
+    });
+  const image = note.getByRole('img', { name: 'Ảnh trong ghi chú' });
+  await expect
+    .poll(() => image.evaluate((item: HTMLImageElement) => item.naturalWidth))
+    .toBe(640);
+  const size = () =>
+    image.evaluate((item: HTMLImageElement) => ({
+      width: item.clientWidth,
+      height: item.clientHeight,
+    }));
+  const initial = await size();
+  expect(initial.width).toBeLessThanOrEqual(280);
+  await image.click();
+  const handle = page.getByRole('button', {
+    name: 'Đổi kích thước ảnh trong ghi chú',
+    exact: true,
+  });
+  await handle.scrollIntoViewIfNeeded();
+  const from = await centre(handle);
+  await drag(page, from, { x: from.x - 80, y: from.y - 40 });
+  await expect
+    .poll(async () => (await size()).width)
+    .toBeLessThan(initial.width - 55);
+  const small = await size();
+  expect(small.width / small.height).toBeCloseTo(2, 1);
+  await handle.press('ArrowRight');
+  await expect.poll(async () => (await size()).width).toBe(small.width + 16);
+  const resized = await size();
+  await page.getByRole('button', { name: 'Lưu nút', exact: true }).click();
+  await expect(note).toHaveCount(0);
+  await page.reload();
+  await open();
+  await expect(note).toContainText('Sơ đồ chiến thuật');
+  await expect.poll(size).toEqual(resized);
+  await expect
+    .poll(() => image.evaluate((item: HTMLImageElement) => item.naturalWidth))
+    .toBe(640);
+});
+
 async function centre(locator: Locator) {
   const box = (await locator.boundingBox())!;
   return { x: box.x + box.width / 2, y: box.y + box.height / 2 };

@@ -200,6 +200,23 @@ test('migrates an account’s local maps and images across origins, including of
     if (!(await note.evaluate(() => document.queryCommandState('bold'))))
       await p.getByRole('button', { name: 'In đậm', exact: true }).click();
     await p.getByRole('button', { name: 'Canh phải', exact: true }).click();
+    await note.press('End');
+    await p.getByLabel('Chọn ảnh ghi chú', { exact: true }).setInputFiles({
+      name: 'tham-khao.png',
+      mimeType: 'image/png',
+      buffer: Buffer.from(
+        'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVQIHWP4z8DwHwAFgAI/ScLbtwAAAABJRU5ErkJggg==',
+        'base64',
+      ),
+    });
+    const resizeNoteImage = p.getByRole('button', {
+      name: 'Đổi kích thước ảnh trong ghi chú',
+      exact: true,
+    });
+    await resizeNoteImage.press('ArrowRight');
+    await expect(note.locator('img')).toHaveAttribute('width', '48');
+    await resizeNoteImage.press('ArrowRight');
+    await expect(note.locator('img')).toHaveAttribute('width', '64');
     await p.getByRole('button', { name: 'Lưu nút', exact: true }).click();
     await desktop.setOffline(false);
     await expect
@@ -227,6 +244,9 @@ test('migrates an account’s local maps and images across origins, including of
         .getByLabel('Ghi chú', { exact: true })
         .locator('[style*="text-align: right"] strong'),
     ).toHaveText('Chỉnh sửa khi mất mạng');
+    await expect(
+      q.getByLabel('Ghi chú', { exact: true }).locator('img'),
+    ).toHaveAttribute('width', '64');
     await q
       .getByRole('button', { name: 'Đóng chỉnh sửa', exact: true })
       .click();

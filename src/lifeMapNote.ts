@@ -1,7 +1,8 @@
 import { safeMapImage } from './lifeMap';
 
 export type NoteAlignment = 'left' | 'center' | 'right' | 'justify';
-type NoteRun = { text: string; bold?: true } | { image: string };
+type NoteRun =
+  { text: string; bold?: true } | { image: string; width?: number };
 export type NoteBlock = { align: NoteAlignment; runs: NoteRun[] };
 export const noteAlignments: NoteAlignment[] = [
   'left',
@@ -10,6 +11,22 @@ export const noteAlignments: NoteAlignment[] = [
   'justify',
 ];
 export const mapNoteTextLimit = 4000;
+const imageMinWidth = 48;
+const imageMaxWidth = 4096;
+
+export function fitMapNoteImageWidth(width: number, available = imageMaxWidth) {
+  const max = Math.max(imageMinWidth, Math.min(available, imageMaxWidth));
+  return Math.round(Math.min(max, Math.max(imageMinWidth, width)));
+}
+
+function validImageWidth(width: number | undefined) {
+  return (
+    width === undefined ||
+    (Number.isInteger(width) &&
+      width >= imageMinWidth &&
+      width <= imageMaxWidth)
+  );
+}
 
 function mapNoteText(blocks: NoteBlock[]) {
   return blocks
@@ -34,7 +51,8 @@ export function validMapNote(content: unknown): content is NoteBlock[] {
             ('image' in run
               ? typeof run.image === 'string' &&
                 run.image.length <= 90000 &&
-                safeMapImage(run.image)
+                safeMapImage(run.image) &&
+                validImageWidth(run.width)
               : typeof run.text === 'string' &&
                 (run.bold === undefined || run.bold === true)),
         ),
@@ -65,6 +83,8 @@ export function writeMapNote(
           const image = document.createElement('img');
           image.src = run.image;
           image.alt = 'Ảnh trong ghi chú';
+          image.draggable = false;
+          if (run.width !== undefined) image.width = run.width;
           line.append(image);
         } else if (run.bold) {
           const strong = document.createElement('strong');
@@ -96,8 +116,10 @@ export function readMapNote(element: HTMLElement) {
     const tag = node.tagName;
     if (tag === 'IMG') {
       const image = node.getAttribute('src');
-      if (image && image.length <= 90000 && safeMapImage(image))
-        runs.push({ image });
+      if (image && image.length <= 90000 && safeMapImage(image)) {
+        const width = Number(node.getAttribute('width'));
+        runs.push(validImageWidth(width) ? { image, width } : { image });
+      }
       return;
     }
     if (tag === 'BR') {

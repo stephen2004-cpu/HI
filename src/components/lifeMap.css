@@ -629,12 +629,49 @@
   overflow-wrap: anywhere;
   white-space: pre-wrap;
 }
+.life-map-note-frame {
+  position: relative;
+  min-width: 0;
+}
 .life-map-note-editor img {
   display: inline-block;
   max-width: 100%;
   height: auto;
   vertical-align: middle;
   border-radius: 6px;
+  cursor: pointer;
+}
+.life-map-note-editor img:not([width]) {
+  max-width: min(100%, 280px);
+  max-height: 220px;
+}
+.life-map-note-editor img[data-resize-selected] {
+  outline: 1px solid #f2cd83;
+}
+.life-map-note-image-handle {
+  position: absolute;
+  z-index: 1;
+  display: grid;
+  place-items: center;
+  width: 27px;
+  height: 27px;
+  padding: 0;
+  border: 1px solid #e5bb73;
+  border-radius: 6px;
+  transform: translate(-50%, -50%);
+  background: #47351b;
+  color: #ffe1a3;
+  cursor: nwse-resize;
+  touch-action: none;
+}
+.life-map-note-image-handle:is(:hover, :focus-visible) {
+  background: #694b24;
+}
+@media (pointer: coarse) {
+  .life-map-note-image-handle {
+    width: 34px;
+    height: 34px;
+  }
 }
 .life-map-note-error {
   color: #ffbfab;
