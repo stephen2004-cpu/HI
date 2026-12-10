@@ -1,5 +1,7 @@
 import { mergeHabitDeletions } from './habits';
 import { mergeTaskTombstones } from './taskRecurrence';
+import { retainLifeMapTabDeletions } from './lifeMapSync';
+import { retainWheelTabDeletions } from './luckyWheel';
 import { validTask, type Task } from './tasks';
 import {
   acknowledgeHabitDeletions,
@@ -29,6 +31,20 @@ export const SYNC_READ_TIMEOUT_MS = 12000;
 export const SYNC_WRITE_TIMEOUT_MS = 20000;
 export const SYNC_MAX_BACKOFF_MS = 60000;
 class SyncTimeoutError extends Error {}
+
+type Preferences = Workspace['planner']['preferences'];
+
+function retainTabDeletions(local: Preferences, remote?: Preferences) {
+  const lifeMap = retainLifeMapTabDeletions(local.lifeMap, remote?.lifeMap);
+  const luckyWheels = retainWheelTabDeletions(
+    local.luckyWheels,
+    remote?.luckyWheels,
+  );
+  if (lifeMap === local.lifeMap && luckyWheels === local.luckyWheels)
+    return local;
+  return { ...local, lifeMap, luckyWheels };
+}
+
 export class WorkspaceSync {
   private stopped = false;
   private busy = false;
@@ -217,9 +233,14 @@ export class WorkspaceSync {
       payload.habits.habits,
     );
     const tasks = mergeTaskTombstones(local.tasks.tasks, payload.tasks.tasks);
+    const preferences = retainTabDeletions(
+      local.planner.preferences,
+      payload.planner.preferences,
+    );
     if (
       JSON.stringify(habits) === JSON.stringify(local.habits.habits) &&
-      JSON.stringify(tasks) === JSON.stringify(local.tasks.tasks)
+      JSON.stringify(tasks) === JSON.stringify(local.tasks.tasks) &&
+      preferences === local.planner.preferences
     )
       return false;
     backupAccount(this.id, local);
@@ -227,6 +248,7 @@ export class WorkspaceSync {
       ...local,
       habits: { version: 1, habits },
       tasks: { version: 1, tasks },
+      planner: { ...local.planner, preferences },
     });
     return true;
   }
@@ -540,14 +562,20 @@ export class WorkspaceSync {
         local.tasks.tasks,
         remote.payload?.tasks.tasks ?? [],
       );
+      const preferences = retainTabDeletions(
+        local.planner.preferences,
+        remote.payload?.planner.preferences,
+      );
       if (
         JSON.stringify(habits) !== JSON.stringify(local.habits.habits) ||
-        JSON.stringify(tasks) !== JSON.stringify(local.tasks.tasks)
+        JSON.stringify(tasks) !== JSON.stringify(local.tasks.tasks) ||
+        preferences !== local.planner.preferences
       ) {
         storeWorkspace(this.id, {
           ...local,
           habits: { version: 1, habits },
           tasks: { version: 1, tasks },
+          planner: { ...local.planner, preferences },
         });
         this.notify(
           'pending',

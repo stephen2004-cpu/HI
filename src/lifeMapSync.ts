@@ -1,4 +1,4 @@
-import type { LifeMap, MapNode } from './lifeMap';
+import { starterMap, type LifeMap, type MapNode } from './lifeMap';
 
 export type SyncedMap = {
   id: string;
@@ -6,7 +6,16 @@ export type SyncedMap = {
   revision: string;
   board: LifeMap;
 };
-export type LifeMapLibrary = { version: 1; maps: SyncedMap[] };
+export type LifeMapLibrary = {
+  version: 1;
+  maps: SyncedMap[];
+  deletedMapIds?: string[];
+};
+export const emptyMapBoard = (): LifeMap => ({
+  version: 1,
+  nodes: [],
+  links: [],
+});
 export const lifeMapCloudBudget = 1300000;
 const imageLimit = 90000;
 const colors = new Set(['gold', 'green', 'blue', 'rose', 'neutral']);
@@ -32,6 +41,9 @@ export function validLifeMapLibrary(value: unknown): value is LifeMapLibrary {
     library.version === 1 &&
     Array.isArray(library.maps) &&
     library.maps.some((map) => map?.id === 'life') &&
+    (library.deletedMapIds === undefined ||
+      (Array.isArray(library.deletedMapIds) &&
+        library.deletedMapIds.every(text))) &&
     library.maps.every((map) => {
       const board = map?.board;
       if (
@@ -70,6 +82,48 @@ export function validLifeMapLibrary(value: unknown): value is LifeMapLibrary {
       );
     }) &&
     unique(library.maps)
+  );
+}
+
+/** Retain an empty default record for readers released before tab deletion. */
+export function omitMapTabs(
+  library: LifeMapLibrary,
+  deletedMapIds: string[],
+): LifeMapLibrary {
+  return {
+    ...library,
+    deletedMapIds,
+    maps: library.maps.flatMap((map) =>
+      !deletedMapIds.includes(map.id)
+        ? [map]
+        : map.id === 'life'
+          ? [{ ...map, revision: 'initial', board: emptyMapBoard() }]
+          : [],
+    ),
+  };
+}
+
+export function retainLifeMapTabDeletions(
+  local?: LifeMapLibrary,
+  remote?: LifeMapLibrary,
+) {
+  const incoming = remote?.deletedMapIds?.filter(
+    (id) => !local?.deletedMapIds?.includes(id),
+  );
+  if (!incoming?.length) return local;
+  return omitMapTabs(
+    local ?? {
+      version: 1,
+      maps: [
+        {
+          id: 'life',
+          title: 'Cuộc sống',
+          revision: 'initial',
+          board: starterMap,
+        },
+      ],
+    },
+    [...(local?.deletedMapIds ?? []), ...incoming],
   );
 }
 

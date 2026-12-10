@@ -6,6 +6,7 @@ import { validReview, type Review } from './performance';
 import { documentKeys, scopedKey } from './workspaceStorage';
 import { emptyFlashcards, validFlashcards } from './flashcards';
 import { validLifeMapLibrary } from './lifeMapSync';
+import { validWheelLibrary } from './luckyWheel';
 export type Workspace = {
   timer: Saved;
   tasks: { version: 1; tasks: Task[] };
@@ -44,6 +45,8 @@ export function validWorkspace(x: unknown): x is Workspace {
         validFlashcards(w.planner.preferences.flashcards)) &&
       (w.planner.preferences.lifeMap === undefined ||
         validLifeMapLibrary(w.planner.preferences.lifeMap)) &&
+      (w.planner.preferences.luckyWheels === undefined ||
+        validWheelLibrary(w.planner.preferences.luckyWheels)) &&
       w.habits.version === 1 &&
       Array.isArray(w.habits.habits) &&
       w.habits.habits.every(validHabit) &&

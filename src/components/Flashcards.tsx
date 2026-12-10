@@ -989,9 +989,13 @@ export default function Flashcards({
                       <select
                         name="map"
                         defaultValue={mapTabs?.active}
+                        disabled={!mapTabs?.tabs.length}
                         key={mapTabs?.active}
                         required
                       >
+                        {mapTabs?.tabs.length === 0 && (
+                          <option value="">Chưa có bản đồ</option>
+                        )}
                         {mapTabs?.tabs.map((item) => (
                           <option key={item.id} value={item.id}>
                             {item.title}
@@ -1033,7 +1037,9 @@ export default function Flashcards({
                   )}
                   <button
                     className="flash-button flash-gold"
-                    disabled={busy || (action === 'map' && !mapTabs)}
+                    disabled={
+                      busy || (action === 'map' && !mapTabs?.tabs.length)
+                    }
                   >
                     {action === 'map'
                       ? 'Gắn Deck'

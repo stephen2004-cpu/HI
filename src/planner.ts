@@ -3,6 +3,7 @@ import type { Task } from './tasks';
 import { groups } from './tasks';
 import { validFlashcards, type FlashLibrary } from './flashcards';
 import type { LifeMapLibrary } from './lifeMapSync';
+import { validWheelLibrary, type WheelLibrary } from './luckyWheel';
 export type TimeBlock = {
   automaticTaskId?: string;
   recurringTaskId?: string;
@@ -25,6 +26,7 @@ export type Preferences = {
   blockMinutes: number;
   flashcards?: FlashLibrary;
   lifeMap?: LifeMapLibrary;
+  luckyWheels?: WheelLibrary;
 };
 export type Planner = {
   version: 1;
@@ -75,7 +77,9 @@ export function loadPlanner(): { data: Planner; error: boolean } {
       x.preferences.blockMinutes < 15 ||
       x.preferences.blockMinutes > 1440 ||
       (x.preferences.flashcards !== undefined &&
-        !validFlashcards(x.preferences.flashcards))
+        !validFlashcards(x.preferences.flashcards)) ||
+      (x.preferences.luckyWheels !== undefined &&
+        !validWheelLibrary(x.preferences.luckyWheels))
     )
       throw Error('Invalid planner');
     return { data: x, error: false };

@@ -4,6 +4,7 @@ import { randomUUID } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import type { LifeMap } from '../src/lifeMap';
 import type { LifeMapLibrary } from '../src/lifeMapSync';
+import type { WheelLibrary } from '../src/luckyWheel';
 
 test('migrates an account’s local maps and images across origins, including offline edits and an additive import', async ({
   browser,
@@ -197,6 +198,129 @@ test('migrates an account’s local maps and images across origins, including of
       q.getByRole('tab', { name: 'Đồ án', exact: true }),
     ).toHaveCount(1);
     await expect(mobileCanvas.locator('.life-map-media img')).toBeVisible();
+  } finally {
+    await desktop.close();
+    await mobile.close();
+    await api.auth.signOut();
+  }
+});
+
+test('syncs wheel tabs and propagates deletions for wheels and maps across origins', async ({
+  browser,
+}) => {
+  const cfg = JSON.parse(
+    readFileSync(
+      process.env.LBD_SUPABASE_TEST_CONFIG ?? '/tmp/lbd-auth-stack/public.json',
+      'utf8',
+    ),
+  );
+  const api = createClient(cfg.url, cfg.key, {
+    auth: { persistSession: false, autoRefreshToken: false },
+  });
+  const email = `tabs-${randomUUID()}@example.com`;
+  const password = `Lbd-${randomUUID()}!`;
+  expect((await api.auth.signUp({ email, password })).error).toBeNull();
+  const preferences = async () =>
+    (await api.rpc('lbd_read_workspace')).data?.payload?.planner
+      ?.preferences as
+      { lifeMap?: LifeMapLibrary; luckyWheels?: WheelLibrary } | undefined;
+  const desktop = await browser.newContext();
+  const mobile = await browser.newContext({
+    viewport: { width: 390, height: 844 },
+    isMobile: true,
+    hasTouch: true,
+  });
+  async function open(context: typeof desktop, origin: string) {
+    const page = await context.newPage();
+    await page.goto(`${origin}/?auth=login#Vòng%20quay`);
+    await page.getByLabel('Email', { exact: true }).fill(email);
+    await page.getByLabel('Mật khẩu', { exact: true }).fill(password);
+    await page
+      .getByRole('button', { name: 'Đăng nhập bằng email', exact: true })
+      .click();
+    await expect(page.locator('.sync-status')).toHaveClass(/synced/, {
+      timeout: 20000,
+    });
+    return page;
+  }
+
+  try {
+    const first = await open(desktop, 'http://127.0.0.1:5174');
+    await first
+      .getByRole('button', { name: 'Thêm vòng quay', exact: true })
+      .click();
+    await first
+      .getByLabel('Tên vòng quay', { exact: true })
+      .fill('Bốc thăm chung');
+    await first.getByRole('button', { name: 'Lưu tên', exact: true }).click();
+    await first
+      .getByRole('textbox', { name: 'Nhập tên', exact: true })
+      .fill('Mai');
+    await first.getByRole('button', { name: 'Thêm', exact: true }).click();
+    await expect
+      .poll(
+        async () =>
+          (await preferences())?.luckyWheels?.wheels[0]?.entries[0]?.name,
+        { timeout: 20000 },
+      )
+      .toBe('Mai');
+    const second = await open(mobile, 'http://localhost:5174');
+    await expect(
+      second.getByRole('tab', { name: 'Bốc thăm chung', exact: true }),
+    ).toBeVisible();
+    await expect(
+      second.getByRole('button', { name: 'Xóa tên Mai', exact: true }),
+    ).toBeVisible();
+    await second
+      .getByRole('button', { name: 'Tùy chọn Bốc thăm chung', exact: true })
+      .click();
+    second.once('dialog', (dialog) => dialog.accept());
+    await second
+      .getByRole('button', { name: 'Xóa vòng quay', exact: true })
+      .click();
+    await expect
+      .poll(
+        async () => (await preferences())?.luckyWheels?.deletedIds?.length,
+        { timeout: 20000 },
+      )
+      .toBe(1);
+    await first.reload();
+    await expect(
+      first.getByRole('tab', { name: 'Bốc thăm chung', exact: true }),
+    ).toHaveCount(0);
+    await expect(
+      first
+        .getByRole('button', { name: 'Thêm vòng quay', exact: true })
+        .first(),
+    ).toBeVisible();
+
+    await second.getByRole('button', { name: 'Life Map', exact: true }).click();
+    await expect(second.locator('.sync-status')).toHaveClass(/synced/);
+    await expect(
+      second.getByRole('tab', { name: 'Cuộc sống', exact: true }),
+    ).toBeVisible();
+    second.once('dialog', (dialog) => dialog.accept());
+    await second
+      .getByRole('button', { name: 'Xóa bản đồ đang mở', exact: true })
+      .click();
+    await expect(
+      second.getByText('Chưa có bản đồ.', { exact: true }),
+    ).toBeVisible();
+    await expect(second.locator('.sync-status')).toHaveClass(/synced/, {
+      timeout: 20000,
+    });
+    await expect
+      .poll(async () => (await preferences())?.lifeMap?.deletedMapIds, {
+        timeout: 20000,
+      })
+      .toEqual(['life']);
+    await first.getByRole('button', { name: 'Life Map', exact: true }).click();
+    await expect(
+      first.getByText('Chưa có bản đồ.', { exact: true }),
+    ).toBeVisible({ timeout: 20000 });
+    await expect(
+      first.getByRole('tab', { name: 'Cuộc sống', exact: true }),
+    ).toHaveCount(0);
   } finally {
     await desktop.close();
     await mobile.close();

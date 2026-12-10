@@ -5,7 +5,7 @@ import {
   useState,
   type ReactNode,
 } from 'react';
-import { Download, Pencil, Plus, Upload } from 'lucide-react';
+import { Download, Pencil, Plus, Trash2, Upload } from 'lucide-react';
 import {
   exportMaps,
   importMaps,
@@ -38,6 +38,7 @@ export default function LifeMap({
   );
   const [error, setError] = useState('');
   const [transfer, setTransfer] = useState(false);
+  const [deleting, setDeleting] = useState(false);
   const [notice, setNotice] = useState('');
   const importer = useRef<HTMLInputElement>(null);
   const closeExpanded = useCallback(() => setFullscreen(null), []);
@@ -144,6 +145,35 @@ export default function LifeMap({
   };
 
   const active = maps?.tabs.find((tab) => tab.id === maps.active);
+  const deleteTab = async () => {
+    if (
+      !active ||
+      deleting ||
+      !window.confirm(
+        `Xóa bản đồ “${active.title}” và toàn bộ nội dung trong tab này?`,
+      )
+    )
+      return;
+    setDeleting(true);
+    setNotice('');
+    try {
+      const next = await saveTabs((current) => {
+        const index = current.tabs.findIndex((tab) => tab.id === active.id);
+        if (index < 0) return current;
+        const tabs = current.tabs.filter((tab) => tab.id !== active.id);
+        return {
+          tabs,
+          active:
+            current.active === active.id
+              ? ((tabs[index] ?? tabs.at(-1))?.id ?? '')
+              : current.active,
+        };
+      });
+      if (next) setNotice('Đã xóa bản đồ.');
+    } finally {
+      setDeleting(false);
+    }
+  };
   const transferMaps = async (file?: File) => {
     if (transfer) return;
     setTransfer(true);
@@ -195,6 +225,21 @@ export default function LifeMap({
           openDeck={openDeck}
           focusReturn={focusReturn}
         />
+      ) : maps ? (
+        <div className="life-map-empty">
+          {focusReturn && <div className="life-map-toolbar">{focusReturn}</div>}
+          <div>
+            <p>Chưa có bản đồ.</p>
+            <button
+              type="button"
+              className="button primary"
+              disabled={deleting}
+              onClick={() => void addTab()}
+            >
+              Tạo bản đồ
+            </button>
+          </div>
+        </div>
       ) : (
         !error && <p role="status">Đang mở Life Map…</p>
       )}
@@ -234,6 +279,7 @@ export default function LifeMap({
                     maps.active === tab.id ? 'life-map-board' : undefined
                   }
                   title={tab.title}
+                  disabled={deleting}
                   onClick={() => {
                     if (maps.active !== tab.id)
                       void saveTabs((current) => ({
@@ -252,6 +298,7 @@ export default function LifeMap({
             type="button"
             aria-label="Thêm bản đồ"
             title="Thêm bản đồ"
+            disabled={deleting}
             onClick={() => void addTab()}
           >
             <Plus size={17} />
@@ -260,10 +307,19 @@ export default function LifeMap({
             type="button"
             aria-label="Đổi tên bản đồ"
             title="Đổi tên bản đồ"
-            disabled={!active || !!rename}
+            disabled={!active || !!rename || deleting}
             onClick={() => active && setRename({ ...active })}
           >
             <Pencil size={15} />
+          </button>
+          <button
+            type="button"
+            aria-label="Xóa bản đồ đang mở"
+            title={active ? `Xóa bản đồ ${active.title}` : 'Xóa bản đồ đang mở'}
+            disabled={!active || !!rename || deleting || transfer}
+            onClick={() => void deleteTab()}
+          >
+            <Trash2 size={15} />
           </button>
           <button
             type="button"

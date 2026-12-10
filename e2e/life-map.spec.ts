@@ -574,3 +574,44 @@ test('Life Map fills its workspace and shows the running Focus shortcut at the t
     page.getByRole('button', { name: 'Tạm dừng', exact: true }),
   ).toBeVisible();
 });
+
+test('deletes only the selected map tab and supports an empty map library', async ({
+  page,
+}) => {
+  await page.goto('/#Life%20Map');
+  const original = page.getByRole('tab', { name: 'Cuộc sống', exact: true });
+  await expect(original).toBeVisible();
+  const addMap = page.getByRole('button', { name: 'Thêm bản đồ', exact: true });
+  await addMap.click();
+  const rename = page.getByRole('textbox', { name: 'Tên bản đồ' });
+  await rename.fill('Sơ đồ sẽ xóa');
+  await rename.press('Enter');
+  const extra = page.getByRole('tab', { name: 'Sơ đồ sẽ xóa', exact: true });
+  await expect(extra).toHaveAttribute('aria-selected', 'true');
+  const remove = page.getByRole('button', {
+    name: 'Xóa bản đồ đang mở',
+    exact: true,
+  });
+  page.once('dialog', (dialog) => dialog.dismiss());
+  await remove.click();
+  await expect(extra).toBeVisible();
+  page.once('dialog', (dialog) => dialog.accept());
+  await remove.click();
+  await expect(extra).toHaveCount(0);
+  await expect(original).toHaveAttribute('aria-selected', 'true');
+  await expect(
+    page.getByRole('button', { name: 'Cuộc sống của tôi', exact: true }),
+  ).toBeVisible();
+  page.once('dialog', (dialog) => dialog.accept());
+  await remove.click();
+  await expect(
+    page.getByText('Chưa có bản đồ.', { exact: true }),
+  ).toBeVisible();
+  await page.reload();
+  await expect(original).toHaveCount(0);
+  await expect(
+    page.getByText('Chưa có bản đồ.', { exact: true }),
+  ).toBeVisible();
+  await addMap.click();
+  await expect(rename).toBeFocused();
+});

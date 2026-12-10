@@ -101,9 +101,11 @@ import {
 } from './planner';
 import { workspaceUser } from './workspaceStorage';
 import { emptyFlashcards, validFlashcards } from './flashcards';
+import { emptyWheels, validWheelLibrary } from './luckyWheel';
 import { createFlashHabit, scheduleFlashReview } from './flashcardIntegrations';
 const SpeakLab = lazy(() => import('./components/SpeakLab'));
 const Flashcards = lazy(() => import('./components/Flashcards'));
+const LuckyWheel = lazy(() => import('./components/LuckyWheel'));
 const LifeMap = lazy(() => import('./components/LifeMap'));
 const presets = [15, 30, 60, 120, 300, 600, 900, 1500, 1800, 2700];
 export default function App() {
@@ -115,6 +117,7 @@ export default function App() {
     'Life Map',
     'Speak Lab',
     'Flashcard',
+    'Vòng quay',
     'Tổng quan',
     'Cài đặt',
   ];
@@ -921,7 +924,9 @@ export default function App() {
   const onCalendar = screen === 'Lịch';
   const onLifeMap = screen === 'Life Map';
   const fixedWorkspace =
-    onCalendar || onLifeMap || screen === 'Flashcard' || screen === 'Speak Lab';
+    onCalendar ||
+    onLifeMap ||
+    ['Flashcard', 'Speak Lab', 'Vòng quay'].includes(screen);
   const focusReturn = run && screen !== 'Focus' && (
     <button
       className={onLifeMap ? 'life-map-return' : 'running-banner'}
@@ -1084,6 +1089,27 @@ export default function App() {
         {screen === 'Speak Lab' && (
           <Suspense fallback={<p role="status">Đang mở Speak Lab…</p>}>
             <SpeakLab scope={workspaceUser() ?? 'guest'} />
+          </Suspense>
+        )}
+        {screen === 'Vòng quay' && (
+          <Suspense fallback={<p role="status">Đang mở Vòng quay…</p>}>
+            <LuckyWheel
+              library={planner.preferences.luckyWheels ?? emptyWheels}
+              update={(change) => {
+                const latest = loadPlanner();
+                if (latest.error) return false;
+                const luckyWheels = change(
+                  latest.data.preferences.luckyWheels ?? emptyWheels,
+                );
+                return (
+                  validWheelLibrary(luckyWheels) &&
+                  updatePlanner({
+                    ...latest.data,
+                    preferences: { ...latest.data.preferences, luckyWheels },
+                  })
+                );
+              }}
+            />
           </Suspense>
         )}
         {screen === 'Flashcard' && (

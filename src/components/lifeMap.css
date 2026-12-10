@@ -33,6 +33,18 @@
   overflow: hidden;
   clip-path: inset(50%);
 }
+.life-map-empty {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-height: 0;
+  background: #131411;
+}
+.life-map-empty > div:last-child {
+  margin: auto;
+  padding: 16px;
+  text-align: center;
+}
 .life-map-error {
   padding: 11px 14px;
   border: 1px solid #8c5d49;

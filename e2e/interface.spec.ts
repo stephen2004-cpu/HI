@@ -268,12 +268,12 @@ test('calendar drag affordances cancel cleanly without changing data or hour geo
   expect(await stored(page)).toEqual(before);
 });
 
-test('all nine screens and account panel remain usable at narrow widths', async ({
+test('all ten screens and account panel remain usable at narrow widths', async ({
   page,
 }) => {
   await page.goto(`/#${encodeURI('Thống kê')}`);
   const navigation = page.getByRole('navigation', { name: 'Điều hướng chính' });
-  await expect(navigation.getByRole('button')).toHaveCount(9);
+  await expect(navigation.getByRole('button')).toHaveCount(10);
   await expect(
     navigation.getByRole('button', { name: 'Lịch', exact: true }),
   ).toHaveAttribute('aria-current', 'page');
@@ -285,6 +285,7 @@ test('all nine screens and account panel remain usable at narrow widths', async 
     'Life Map',
     'Speak Lab',
     'Flashcard',
+    'Vòng quay',
     'Tổng quan',
     'Cài đặt',
   ]) {
