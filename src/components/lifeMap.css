@@ -148,6 +148,10 @@
   background: #d3a75729;
   pointer-events: none;
 }
+.life-map-selection[data-region] {
+  border-style: dashed;
+  border-radius: 10px;
+}
 .life-map-node.life-map-node-draft {
   z-index: 4;
   border-color: #edc57e;
@@ -175,6 +179,7 @@
   inset: 0 auto auto 0;
   overflow: visible;
   pointer-events: none;
+  z-index: 1;
 }
 .life-map-links > path {
   fill: none;
@@ -185,6 +190,11 @@
 .life-map-links path.life-map-cross-link {
   stroke: #ecc97c;
   stroke-dasharray: 5 4;
+}
+.life-map-links path.life-map-region-link {
+  stroke: #f1c572;
+  stroke-dasharray: none;
+  stroke-width: 2.2;
 }
 .life-map-links path.life-map-cross-link[data-selected],
 .life-map-cross-link:has(+ .life-map-link-hit:is(:hover, :focus-visible)) {
@@ -240,6 +250,7 @@
   color: var(--node-text);
   background: var(--node-surface);
   box-shadow: 0 3px 9px #0005;
+  z-index: 2;
 }
 .life-map-node[data-color='gold'] {
   border-width: 2px;
@@ -249,7 +260,7 @@
 }
 .life-map-node[data-selected],
 .life-map-node[data-link-target] {
-  z-index: 2;
+  z-index: 3;
   border-color: #ffda8a;
   box-shadow:
     0 0 0 2px #e9b55b86,
@@ -286,11 +297,21 @@
   font-size: 14px;
   font-weight: 700;
 }
+.life-map-node:not([data-image]) .life-map-node-title {
+  padding-block: 8px;
+  line-height: 1.3;
+  min-width: 0;
+}
 .life-map-node-title svg {
   flex: none;
   color: var(--node-color);
 }
-.life-map-node-title > span {
+.life-map-node:not([data-image]) .life-map-node-title > span {
+  min-width: 0;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+.life-map-node[data-image] .life-map-node-title > span {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -335,7 +356,8 @@
   right: 0;
   bottom: 7px;
 }
-.life-map-image-resize {
+.life-map-image-resize,
+.life-map-node-resize {
   position: absolute;
   top: 100%;
   left: 100%;
@@ -354,15 +376,105 @@
   transform-origin: 0 0;
   transform: scale(var(--map-inverse-zoom, 1)) translate(-25%, -25%);
 }
-.life-map-image-resize:hover,
-.life-map-image-resize:focus-visible {
+:is(.life-map-image-resize, .life-map-node-resize):is(:hover, :focus-visible) {
   background: #654823;
 }
+.life-map-node-resize {
+  width: 23px;
+  height: 23px;
+  border-radius: 5px;
+  transform: scale(var(--map-inverse-zoom, 1)) translate(-65%, -65%);
+}
 @media (pointer: coarse) {
-  .life-map-image-resize {
+  .life-map-image-resize,
+  .life-map-node-resize {
     width: 34px;
     height: 34px;
   }
+}
+.life-map-region {
+  --region-border: #bc9553;
+  --region-fill: #ae773c20;
+  position: absolute;
+  border: 1.5px solid var(--region-border);
+  border-radius: 11px;
+  background: var(--region-fill);
+  pointer-events: none;
+}
+.life-map-region[data-alternate] {
+  --region-border: #71a898;
+  --region-fill: #3a897b20;
+}
+.life-map-region:is([data-selected], [data-target]) {
+  outline: 1px solid #f9d58b;
+  box-shadow: 0 0 12px #edc57524;
+}
+.life-map-region-title {
+  position: relative;
+  z-index: 2;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  height: 35px;
+  padding: 0 11px;
+  border: 0;
+  border-bottom: 1px solid var(--region-border);
+  border-radius: 10px 10px 0 0;
+  color: var(--cream);
+  background: var(--region-fill);
+  font-size: 15px;
+  font-weight: 700;
+  text-align: left;
+  cursor: grab;
+  pointer-events: auto;
+}
+.life-map-region-title:active {
+  cursor: grabbing;
+}
+.life-map-region-title svg {
+  flex: none;
+  color: var(--region-border);
+}
+.life-map-region-title span {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.life-map-region-port {
+  position: absolute;
+  z-index: 3;
+  top: 50%;
+  left: 0;
+  width: 26px;
+  height: 26px;
+  padding: 0;
+  transform: translate(-50%, -50%) scale(var(--map-inverse-zoom, 1));
+  display: grid;
+  place-items: center;
+  border: 0;
+  border-radius: 50%;
+  background: transparent;
+  cursor: crosshair;
+  pointer-events: auto;
+}
+.life-map-region-port[data-side='right'] {
+  left: 100%;
+}
+.life-map-region-port::before {
+  content: '';
+  width: 10px;
+  height: 10px;
+  border: 1.5px solid #f2cd83;
+  border-radius: 50%;
+  background: #312718;
+}
+.life-map-region-port:is(:hover, :focus-visible)::before {
+  background: #f2cd83;
+}
+.life-map-viewport[data-mode='region']
+  :is(.life-map-node-main, .life-map-region-title, .life-map-region-port) {
+  cursor: crosshair;
 }
 .life-map-media {
   display: grid;
@@ -456,9 +568,76 @@
   margin: 0;
   font-size: 15px;
 }
+.life-map-node-inspector {
+  width: min(max(410px, 50%), calc(100% - 20px));
+  padding: clamp(12px, 2vw, 22px);
+}
+.life-map-node-inspector[data-size='compact'] {
+  width: min(310px, calc(100% - 20px));
+}
+.life-map-node-inspector[data-size='wide'] {
+  width: calc(100% - 20px);
+}
+.life-map-inspector-actions {
+  display: flex;
+  gap: 3px;
+}
+.life-map-inspector-actions button[aria-pressed='true'] {
+  color: #f4d18a;
+  background: #4a3921;
+}
 .life-map-inspector form {
   display: grid;
   gap: 10px;
+}
+.life-map-note {
+  display: grid;
+  gap: 5px;
+  font-size: 12px;
+}
+.life-map-note-tools {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+.life-map-note-tools button {
+  display: grid;
+  place-items: center;
+  width: 36px;
+  height: 34px;
+  padding: 0;
+  border: 1px solid #5c4e38;
+  border-radius: 6px;
+  color: #ebd9b8;
+  background: #282319;
+}
+.life-map-note-tools button:is(:hover, :focus-visible) {
+  color: #ffdc94;
+  border-color: #a07e49;
+}
+.life-map-note-editor {
+  min-height: min(200px, 30dvh);
+  max-height: 48dvh;
+  padding: 10px;
+  overflow: auto;
+  border: 1px solid #51493b;
+  border-radius: 8px;
+  color: var(--cream);
+  background: #141410;
+  font-size: 16px;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+}
+.life-map-note-editor img {
+  display: inline-block;
+  max-width: 100%;
+  height: auto;
+  vertical-align: middle;
+  border-radius: 6px;
+}
+.life-map-note-error {
+  color: #ffbfab;
 }
 .life-map-inspector label:not(.life-map-color) {
   display: grid;
@@ -579,5 +758,8 @@
   .life-map-minimap {
     width: 84px;
     height: 52px;
+  }
+  .life-map-note-editor {
+    min-height: min(155px, 25dvh);
   }
 }

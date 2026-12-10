@@ -1,5 +1,8 @@
+import type { NoteBlock } from './lifeMapNote';
+
 export type MapPoint = { x: number; y: number };
 export type MapImageSize = { width: number; height: number };
+export type MapRect = MapPoint & MapImageSize;
 export type MapColor = 'gold' | 'green' | 'blue' | 'rose' | 'neutral';
 export type MapIcon =
   'flag' | 'book' | 'briefcase' | 'heart' | 'coins' | 'people';
@@ -7,17 +10,38 @@ export type MapNode = MapPoint & {
   id: string;
   title: string;
   note: string;
+  noteContent?: NoteBlock[];
   flashDeckId?: string;
   color: MapColor;
   icon?: MapIcon;
   parent?: string;
   collapsed?: boolean;
+  textSize?: MapImageSize;
   image?: MapImageSize;
   syncedImage?: string;
 };
 export type MapLink = { from: string; to: string };
-export type LifeMap = { version: 1; nodes: MapNode[]; links: MapLink[] };
+export type MapRegion = MapRect & {
+  id: string;
+  title: string;
+  nodeIds: string[];
+};
+export type LifeMap = {
+  version: 1;
+  nodes: MapNode[];
+  links: MapLink[];
+  regions?: MapRegion[];
+  regionLinks?: MapLink[];
+};
 export type MapCamera = MapPoint & { zoom: number };
+export type MapNodeEdit = Pick<
+  MapNode,
+  'title' | 'note' | 'noteContent' | 'color'
+>;
+
+export const safeMapImage = (value: unknown): value is string =>
+  typeof value === 'string' &&
+  /^data:image\/(?:png|jpeg|webp|gif);base64,[A-Za-z0-9+/]+=*$/.test(value);
 
 export const starterMap: LifeMap = {
   version: 1,
@@ -124,8 +148,16 @@ export const starterMap: LifeMap = {
 export function nodeSize(node: MapNode) {
   if (node.image)
     return { width: node.image.width, height: node.image.height + 38 };
+  if (node.textSize) return node.textSize;
   if (node.icon === 'flag') return { width: 220, height: 64 };
   return { width: node.icon ? 176 : 154, height: 52 };
+}
+
+export function resizeMapText(size: MapImageSize, dx: number, dy: number) {
+  return {
+    width: Math.round(Math.max(128, Math.min(4096, size.width + dx))),
+    height: Math.round(Math.max(46, Math.min(4096, size.height + dy))),
+  };
 }
 
 export function scaleMapImage({ width, height }: MapImageSize, factor: number) {
@@ -170,7 +202,13 @@ export function sameMapLink(a: MapLink | null, b: MapLink) {
 
 export function removeMapLink(board: LifeMap, link: MapLink) {
   const links = board.links.filter((item) => !sameMapLink(item, link));
-  return links.length === board.links.length ? board : { ...board, links };
+  if (links.length !== board.links.length) return { ...board, links };
+  const regionLinks = board.regionLinks?.filter(
+    (item) => !sameMapLink(item, link),
+  );
+  return regionLinks?.length === board.regionLinks?.length
+    ? board
+    : { ...board, regionLinks };
 }
 
 export function removeMapNodes(board: LifeMap, ids: string[]) {
@@ -194,6 +232,12 @@ export function removeMapNodes(board: LifeMap, ids: string[]) {
     links: board.links.filter(
       (link) => !removed.has(link.from) && !removed.has(link.to),
     ),
+    ...(board.regions && {
+      regions: board.regions.map((region) => ({
+        ...region,
+        nodeIds: region.nodeIds.filter((id) => !removed.has(id)),
+      })),
+    }),
   };
 }
 
@@ -270,18 +314,21 @@ export function snapMapNode(
   };
 }
 
-export function mapBounds(nodes: MapNode[]) {
-  if (!nodes.length) return { x: -160, y: -100, width: 320, height: 200 };
+export function mapBounds(nodes: MapNode[], regions: MapRect[] = []) {
+  if (!nodes.length && !regions.length)
+    return { x: -160, y: -100, width: 320, height: 200 };
   let left = Infinity,
     top = Infinity,
     right = -Infinity,
     bottom = -Infinity;
-  for (const node of nodes) {
-    const { width, height } = nodeSize(node);
-    left = Math.min(left, node.x);
-    top = Math.min(top, node.y);
-    right = Math.max(right, node.x + width);
-    bottom = Math.max(bottom, node.y + height);
+  for (const { x, y, width, height } of [
+    ...nodes.map((node) => ({ x: node.x, y: node.y, ...nodeSize(node) })),
+    ...regions,
+  ]) {
+    left = Math.min(left, x);
+    top = Math.min(top, y);
+    right = Math.max(right, x + width);
+    bottom = Math.max(bottom, y + height);
   }
   return { x: left, y: top, width: right - left, height: bottom - top };
 }

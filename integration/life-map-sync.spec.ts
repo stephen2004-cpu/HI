@@ -37,6 +37,10 @@ test('migrates an account’s local maps and images across origins, including of
         id: 'plan',
         title: 'Đề cương đồ án',
         note: 'Ghi chú đã có',
+        noteContent: [
+          { align: 'center', runs: [{ text: 'Ghi chú đã có', bold: true }] },
+        ],
+        textSize: { width: 205, height: 62 },
         x: -200,
         y: -80,
         color: 'gold',
@@ -52,6 +56,27 @@ test('migrates an account’s local maps and images across origins, including of
       },
     ],
     links: [{ from: 'plan', to: 'picture' }],
+    regions: [
+      {
+        id: 'work-area',
+        title: 'Đề cương',
+        x: -222,
+        y: -134,
+        width: 249,
+        height: 134,
+        nodeIds: ['plan'],
+      },
+      {
+        id: 'ref-area',
+        title: 'Tài liệu',
+        x: 78,
+        y: -74,
+        width: 204,
+        height: 222,
+        nodeIds: ['picture'],
+      },
+    ],
+    regionLinks: [{ from: 'work-area', to: 'ref-area' }],
   };
   const status = (page: Page) => page.locator('.sync-status');
   async function signIn(page: Page) {
@@ -139,6 +164,20 @@ test('migrates an account’s local maps and images across origins, including of
         name: 'Liên kết Đề cương đồ án đến Ảnh sơ đồ.png',
       }),
     ).toHaveCount(1);
+    await expect(
+      mobileCanvas.getByRole('button', {
+        name: 'Liên kết Đề cương đến Tài liệu',
+        exact: true,
+      }),
+    ).toHaveCount(1);
+    await expect(
+      mobileCanvas.getByRole('button', { name: 'Vùng Đề cương', exact: true }),
+    ).toBeVisible();
+    await expect(
+      mobileCanvas
+        .getByRole('button', { name: 'Đề cương đồ án', exact: true })
+        .locator('..'),
+    ).toHaveCSS('width', '205px');
     await expect
       .poll(() =>
         mobileCanvas
@@ -154,9 +193,13 @@ test('migrates an account’s local maps and images across origins, including of
     await p
       .getByRole('button', { name: 'Sửa nút đã chọn', exact: true })
       .click();
-    await p
-      .getByLabel('Ghi chú', { exact: true })
-      .fill('Chỉnh sửa khi mất mạng');
+    const note = p.getByLabel('Ghi chú', { exact: true });
+    await expect(note.locator('strong')).toHaveText('Ghi chú đã có');
+    await note.fill('Chỉnh sửa khi mất mạng');
+    await note.press('Control+a');
+    if (!(await note.evaluate(() => document.queryCommandState('bold'))))
+      await p.getByRole('button', { name: 'In đậm', exact: true }).click();
+    await p.getByRole('button', { name: 'Canh phải', exact: true }).click();
     await p.getByRole('button', { name: 'Lưu nút', exact: true }).click();
     await desktop.setOffline(false);
     await expect
@@ -179,9 +222,11 @@ test('migrates an account’s local maps and images across origins, including of
     await q
       .getByRole('button', { name: 'Sửa nút đã chọn', exact: true })
       .click();
-    await expect(q.getByLabel('Ghi chú', { exact: true })).toHaveValue(
-      'Chỉnh sửa khi mất mạng',
-    );
+    await expect(
+      q
+        .getByLabel('Ghi chú', { exact: true })
+        .locator('[style*="text-align: right"] strong'),
+    ).toHaveText('Chỉnh sửa khi mất mạng');
     await q
       .getByRole('button', { name: 'Đóng chỉnh sửa', exact: true })
       .click();

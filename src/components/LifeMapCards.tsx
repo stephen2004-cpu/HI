@@ -12,6 +12,8 @@ import {
   Flag,
   Heart,
   ImageOff,
+  Maximize2,
+  Minimize2,
   Minus,
   MoveDiagonal2,
   Plus,
@@ -25,9 +27,14 @@ import {
   type MapColor,
   type MapLink,
   type MapNode,
+  type MapNodeEdit,
+  type MapRegion,
 } from '../lifeMap';
+import { regionLinkPath } from '../lifeMapRegions';
 import { readMapImage } from '../lifeMapStorage';
 import { safeMapImage } from '../lifeMapSync';
+import { mapNoteTextLimit, readMapNote } from '../lifeMapNote';
+import LifeMapNoteEditor from './LifeMapNoteEditor';
 
 const icons = {
   flag: Flag,
@@ -98,6 +105,7 @@ export function LifeMapCard({
   onPointerDown,
   onResizeStart,
   onResizeKey,
+  onMeasure,
   onSelect,
   onEdit,
   onAdd,
@@ -110,22 +118,42 @@ export function LifeMapCard({
   hasChildren: boolean;
   onPointerDown: (event: PointerEvent<HTMLButtonElement>) => void;
   onResizeStart?: (event: PointerEvent<HTMLButtonElement>) => void;
-  onResizeKey: (factor: number) => void;
+  onResizeKey: (key: string) => void;
+  onMeasure: (id: string, height: number) => void;
   onSelect: (keyboard: boolean, extend: boolean) => void;
   onEdit: () => void;
   onAdd: () => void;
   onCollapse: () => void;
 }) {
   const Icon = node.icon ? icons[node.icon] : null;
+  const card = useRef<HTMLDivElement>(null);
+  const { width, height } = nodeSize(node);
+  const isImage = !!node.image;
+  useEffect(() => {
+    const element = card.current;
+    if (!element || isImage) return;
+    const observer = new ResizeObserver(() =>
+      onMeasure(node.id, element.offsetHeight),
+    );
+    observer.observe(element);
+    return () => observer.disconnect();
+  }, [isImage, node.id, onMeasure]);
   return (
     <div
+      ref={card}
       className="life-map-node"
       data-node-id={node.id}
       data-color={node.color}
       data-image={node.image ? '' : undefined}
       data-selected={selected ? '' : undefined}
       data-link-target={linkTarget ? '' : undefined}
-      style={{ left: node.x, top: node.y, ...nodeSize(node) }}
+      style={{
+        left: node.x,
+        top: node.y,
+        width,
+        height: isImage ? height : undefined,
+        minHeight: isImage ? undefined : height,
+      }}
     >
       <button
         type="button"
@@ -169,18 +197,16 @@ export function LifeMapCard({
       {onResizeStart && (
         <button
           type="button"
-          className="life-map-image-resize"
-          aria-label={`Đổi kích thước ảnh ${node.title}`}
-          title="Kéo để đổi kích thước ảnh, hoặc dùng phím mũi tên"
+          className={isImage ? 'life-map-image-resize' : 'life-map-node-resize'}
+          aria-label={`Đổi kích thước ${isImage ? 'ảnh' : 'ô chữ'} ${node.title}`}
+          title="Kéo để đổi kích thước hoặc dùng phím mũi tên"
           onPointerDown={onResizeStart}
           onKeyDown={(event) => {
             if (event.altKey || event.ctrlKey || event.metaKey) return;
             const key = event.key;
             if (!key.startsWith('Arrow')) return;
             event.preventDefault();
-            onResizeKey(
-              key === 'ArrowRight' || key === 'ArrowDown' ? 1.1 : 1 / 1.1,
-            );
+            onResizeKey(key);
           }}
         >
           <MoveDiagonal2 size={15} aria-hidden="true" />
@@ -194,22 +220,32 @@ export function LifeMapLinks({
   nodes,
   links,
   preview,
+  regions = [],
+  regionLinks = [],
+  regionPreview,
   selected,
   onSelect,
 }: {
   nodes: MapNode[];
   links: MapLink[];
   preview?: MapLink;
+  regions?: MapRegion[];
+  regionLinks?: MapLink[];
+  regionPreview?: string;
   selected?: MapLink;
   onSelect?: (link: MapLink) => void;
 }) {
   const byId = new Map(nodes.map((node) => [node.id, node]));
+  const regionsById = new Map(regions.map((region) => [region.id, region]));
   const edges = [
     ...nodes.flatMap((node) =>
-      node.parent ? [{ from: node.parent, to: node.id, cross: false }] : [],
+      node.parent
+        ? [{ from: node.parent, to: node.id, cross: false, kind: 'node' }]
+        : [],
     ),
-    ...links.map((link) => ({ ...link, cross: true })),
-    ...(preview ? [{ ...preview, cross: true }] : []),
+    ...links.map((link) => ({ ...link, cross: true, kind: 'node' })),
+    ...regionLinks.map((link) => ({ ...link, cross: true, kind: 'region' })),
+    ...(preview ? [{ ...preview, cross: true, kind: 'preview' }] : []),
   ];
   return (
     <svg
@@ -232,21 +268,30 @@ export function LifeMapLinks({
           <path d="M 0 0 L 10 5 L 0 10 Z" />
         </marker>
       </defs>
-      {edges.map((link, index) => {
-        const { from, to, cross } = link;
-        const a = byId.get(from),
-          b = byId.get(to);
+      {regionPreview && (
+        <path
+          className="life-map-snap-preview"
+          d={regionPreview}
+          markerEnd="url(#life-map-arrow)"
+        />
+      )}
+      {edges.map((link) => {
+        const { from, to, cross, kind } = link;
+        const a = byId.get(from) ?? regionsById.get(from),
+          b = byId.get(to) ?? regionsById.get(to);
         if (!a || !b) return null;
-        const as = nodeSize(a),
-          bs = nodeSize(b);
+        const as = 'nodeIds' in a ? a : nodeSize(a),
+          bs = 'nodeIds' in b ? b : nodeSize(b);
         let ax = a.x + as.width / 2,
           ay = a.y + as.height / 2;
         let bx = b.x + bs.width / 2,
           by = b.y + bs.height / 2;
-        const snapping = !!preview && index === edges.length - 1;
+        const snapping = kind === 'preview';
         const curve = snapping ? 14 : 0;
         let path: string;
-        if (Math.abs(bx - ax) >= Math.abs(by - ay)) {
+        if ('nodeIds' in a && 'nodeIds' in b) {
+          path = regionLinkPath(a, b);
+        } else if (Math.abs(bx - ax) >= Math.abs(by - ay)) {
           const direction = Math.sign(bx - ax);
           ax += (direction * as.width) / 2;
           bx -= (direction * bs.width) / 2;
@@ -271,7 +316,7 @@ export function LifeMapLinks({
                 snapping
                   ? 'life-map-snap-preview'
                   : cross
-                    ? 'life-map-cross-link'
+                    ? `life-map-cross-link${kind === 'region' ? ' life-map-region-link' : ''}`
                     : undefined
               }
               markerEnd={cross ? 'url(#life-map-arrow)' : undefined}
@@ -363,36 +408,68 @@ export function LifeMapInspector({
 }: {
   node: MapNode;
   close: () => void;
-  save: (patch: Pick<MapNode, 'title' | 'note' | 'color'>) => Promise<boolean>;
+  save: (patch: MapNodeEdit) => Promise<boolean>;
   remove: () => void;
 }) {
   const [title, setTitle] = useState(node.title);
-  const [note, setNote] = useState(node.note);
   const [color, setColor] = useState(node.color);
   const [saving, setSaving] = useState(false);
+  const [importing, setImporting] = useState(false);
+  const [size, setSize] = useState<'compact' | 'normal' | 'wide'>('normal');
+  const [noteError, setNoteError] = useState('');
+  const editor = useRef<HTMLDivElement>(null);
   return (
     <aside
-      className="life-map-inspector"
+      className="life-map-inspector life-map-node-inspector"
+      data-size={size}
       aria-label="Chỉnh sửa nút"
       data-workspace-editing="true"
     >
       <header>
         <h2>Chỉnh sửa nút</h2>
-        <button
-          type="button"
-          className="icon-button"
-          aria-label="Đóng chỉnh sửa"
-          onClick={close}
-        >
-          <X size={18} />
-        </button>
+        <div className="life-map-inspector-actions">
+          <button
+            type="button"
+            className="icon-button"
+            aria-label="Thu nhỏ khung chỉnh sửa"
+            title="Thu nhỏ khung chỉnh sửa"
+            aria-pressed={size === 'compact'}
+            onClick={() => setSize(size === 'compact' ? 'normal' : 'compact')}
+          >
+            <Minimize2 size={17} />
+          </button>
+          <button
+            type="button"
+            className="icon-button"
+            aria-label="Mở rộng khung chỉnh sửa"
+            title="Mở rộng khung chỉnh sửa"
+            aria-pressed={size === 'wide'}
+            onClick={() => setSize(size === 'wide' ? 'normal' : 'wide')}
+          >
+            <Maximize2 size={17} />
+          </button>
+          <button
+            type="button"
+            className="icon-button"
+            aria-label="Đóng chỉnh sửa"
+            onClick={close}
+          >
+            <X size={18} />
+          </button>
+        </div>
       </header>
       <form
         onSubmit={async (event) => {
           event.preventDefault();
-          if (saving || !title.trim()) return;
+          if (saving || importing || !title.trim() || !editor.current) return;
+          const note = readMapNote(editor.current);
+          if (note.note.length > mapNoteTextLimit) {
+            setNoteError(`Ghi chú tối đa ${mapNoteTextLimit} ký tự.`);
+            return;
+          }
+          setNoteError('');
           setSaving(true);
-          if (await save({ title: title.trim(), note, color })) close();
+          if (await save({ title: title.trim(), color, ...note })) close();
           else setSaving(false);
         }}
       >
@@ -406,16 +483,17 @@ export function LifeMapInspector({
             onChange={(event) => setTitle(event.target.value)}
           />
         </label>
-        <label>
-          Ghi chú
-          <textarea
-            aria-label="Ghi chú"
-            value={note}
-            maxLength={4000}
-            rows={4}
-            onChange={(event) => setNote(event.target.value)}
-          />
-        </label>
+        <LifeMapNoteEditor
+          node={node}
+          editor={editor}
+          busy={importing}
+          onBusy={setImporting}
+        />
+        {noteError && (
+          <span className="life-map-note-error" role="alert">
+            {noteError}
+          </span>
+        )}
         <fieldset>
           <legend>Màu nút</legend>
           {colors.map(({ id, name }) => (
@@ -432,7 +510,7 @@ export function LifeMapInspector({
           ))}
         </fieldset>
         <footer>
-          <button className="button primary" disabled={saving}>
+          <button className="button primary" disabled={saving || importing}>
             Lưu nút
           </button>
           <button

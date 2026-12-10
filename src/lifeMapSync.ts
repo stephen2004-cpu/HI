@@ -1,4 +1,11 @@
-import { starterMap, type LifeMap, type MapNode } from './lifeMap';
+import {
+  safeMapImage,
+  starterMap,
+  type LifeMap,
+  type MapNode,
+} from './lifeMap';
+import { validMapNote } from './lifeMapNote';
+export { safeMapImage } from './lifeMap';
 
 export type SyncedMap = {
   id: string;
@@ -30,9 +37,6 @@ const icons = new Set([
 const unique = (items: { id: string }[]) =>
   new Set(items.map((item) => item.id)).size === items.length;
 const text = (value: unknown): value is string => typeof value === 'string';
-export const safeMapImage = (value: unknown) =>
-  text(value) &&
-  /^data:image\/(?:png|jpeg|webp|gif);base64,[A-Za-z0-9+/]+=*$/.test(value);
 
 export function validLifeMapLibrary(value: unknown): value is LifeMapLibrary {
   const library = value as LifeMapLibrary | undefined;
@@ -59,6 +63,43 @@ export function validLifeMapLibrary(value: unknown): value is LifeMapLibrary {
       )
         return false;
       const nodes = new Map(board.nodes.map((node) => [node.id, node]));
+      const regions = new Set<string>();
+      const members = new Set<string>();
+      if (board.regions !== undefined && !Array.isArray(board.regions))
+        return false;
+      for (const region of board.regions ?? []) {
+        if (
+          !region ||
+          !text(region.id) ||
+          !region.id ||
+          regions.has(region.id) ||
+          nodes.has(region.id) ||
+          !text(region.title) ||
+          !Number.isFinite(region.x) ||
+          !Number.isFinite(region.y) ||
+          !validSize(region) ||
+          !Array.isArray(region.nodeIds)
+        )
+          return false;
+        regions.add(region.id);
+        for (const id of region.nodeIds) {
+          // Older editors may remove a node without updating the optional group fields.
+          if (!text(id) || members.has(id)) return false;
+          members.add(id);
+        }
+      }
+      if (
+        board.regionLinks !== undefined &&
+        (!Array.isArray(board.regionLinks) ||
+          !board.regionLinks.every(
+            (link) =>
+              link &&
+              regions.has(link.from) &&
+              regions.has(link.to) &&
+              link.from !== link.to,
+          ))
+      )
+        return false;
       return (
         board.nodes.every((node) => {
           const visited = new Set([node.id]);
@@ -134,6 +175,7 @@ function validNode(node: MapNode) {
     !!node.id &&
     text(node.title) &&
     text(node.note) &&
+    (node.noteContent === undefined || validMapNote(node.noteContent)) &&
     Number.isFinite(node.x) &&
     Number.isFinite(node.y) &&
     colors.has(node.color) &&
@@ -141,13 +183,21 @@ function validNode(node: MapNode) {
     (node.parent === undefined || text(node.parent)) &&
     (node.collapsed === undefined || typeof node.collapsed === 'boolean') &&
     (node.flashDeckId === undefined || text(node.flashDeckId)) &&
-    (!node.image ||
-      (Number.isFinite(node.image.width) &&
-        node.image.width > 0 &&
-        Number.isFinite(node.image.height) &&
-        node.image.height > 0)) &&
+    (node.textSize === undefined ||
+      (!node.image && validSize(node.textSize))) &&
+    (!node.image || validSize(node.image)) &&
     (node.syncedImage === undefined ||
       (!!node.image && safeMapImage(node.syncedImage)))
+  );
+}
+
+function validSize(size: { width: number; height: number }) {
+  return (
+    !!size &&
+    Number.isFinite(size.width) &&
+    size.width > 0 &&
+    Number.isFinite(size.height) &&
+    size.height > 0
   );
 }
 

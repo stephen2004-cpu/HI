@@ -22,6 +22,7 @@ import {
   Pencil,
   Plus,
   Redo2,
+  SquareDashed,
   Trash2,
   Unlink2,
   Undo2,
@@ -35,6 +36,7 @@ import {
   nodeSize,
   removeMapLink,
   removeMapNodes,
+  resizeMapText,
   sameMapLink,
   scaleMapImage,
   snapMapNode,
@@ -46,7 +48,19 @@ import {
   type MapLink,
   type MapNode,
   type MapPoint,
+  type MapRect,
+  type MapRegion,
 } from '../lifeMap';
+import {
+  addMapRegion,
+  addMapRegionLink,
+  assignMapRegions,
+  growMapRegion,
+  moveMapRegion,
+  regionAt,
+  regionLinkPath,
+  removeMapRegion,
+} from '../lifeMapRegions';
 import { readLifeMap, updateLifeMap, type MapHistory } from '../lifeMapStorage';
 import {
   LifeMapCard,
@@ -54,6 +68,11 @@ import {
   LifeMapInspector,
   LifeMapLinks,
 } from './LifeMapCards';
+import {
+  LifeMapRegionCard,
+  LifeMapRegionInspector,
+  type RegionSide,
+} from './LifeMapRegions';
 
 type Gesture = {
   pointer: number;
@@ -66,14 +85,19 @@ type Gesture = {
   create: boolean;
   extend: boolean;
   moved: boolean;
-  imageSize?: MapImageSize;
+  nodeResize?: MapImageSize;
+  region?: MapRegion;
+  port?: RegionSide;
+  targetRegion?: string;
+  regionBox?: { rect: MapRect; nodes: MapNode[] };
+  delta?: MapPoint;
 };
 type NodeMovement = {
   id: string;
   points: Map<string, MapPoint>;
   target?: string;
 };
-type SelectionBox = MapPoint & { width: number; height: number };
+const noRegions: MapRegion[] = [];
 
 function findImageSource(html: string) {
   if (!/<img[\s>]/i.test(html)) return '';
@@ -111,13 +135,27 @@ export default function LifeMapBoard({
   const [linkSelection, setLinkSelection] = useState<MapLink | null>(null);
   const [editing, setEditing] = useState('');
   const [draft, setDraft] = useState<MapNode | null>(null);
-  const [mode, setMode] = useState<'select' | 'pan' | 'link'>('select');
+  const [mode, setMode] = useState<'select' | 'pan' | 'link' | 'region'>(
+    'select',
+  );
   const [moving, setMoving] = useState<NodeMovement | null>(null);
   const [resizing, setResizing] = useState<{
     id: string;
-    image: MapImageSize;
+    size: MapImageSize;
   } | null>(null);
-  const [selectionBox, setSelectionBox] = useState<SelectionBox | null>(null);
+  const [heights, setHeights] = useState(() => new Map<string, number>());
+  const [selectionBox, setSelectionBox] = useState<MapRect | null>(null);
+  const [selectedRegion, setSelectedRegion] = useState('');
+  const [editingRegion, setEditingRegion] = useState('');
+  const [regionSource, setRegionSource] = useState('');
+  const [regionMovement, setRegionMovement] = useState<{
+    id: string;
+    delta: MapPoint;
+  } | null>(null);
+  const [regionPreview, setRegionPreview] = useState<{
+    path: string;
+    target?: string;
+  } | null>(null);
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
   const [imageImports, setImageImports] = useState(0);
@@ -153,28 +191,82 @@ export default function LifeMapBoard({
   const visible = board ? visibleMapNodes(board) : [];
   const sized = resizing
     ? visible.map((node) =>
-        node.id === resizing.id ? { ...node, image: resizing.image } : node,
+        node.id === resizing.id
+          ? node.image
+            ? { ...node, image: resizing.size }
+            : { ...node, textSize: resizing.size }
+          : node,
       )
     : visible;
-  const bounds = mapBounds(sized);
+  const measure = useCallback((id: string, height: number) => {
+    setHeights((previous) =>
+      previous.get(id) === height
+        ? previous
+        : new Map(previous).set(id, height),
+    );
+  }, []);
+  const geometry = (node: MapNode): MapNode => {
+    const size = nodeSize(node);
+    const height = heights.get(node.id);
+    return node.image || !height || height <= size.height
+      ? node
+      : { ...node, textSize: { ...size, height } };
+  };
   const snapTarget = visible.find((node) => node.id === moving?.target);
+  const regions = board?.regions ?? noRegions;
+  const draggingRegion = regions.find(
+    (region) => region.id === regionMovement?.id,
+  );
+  const movingMembers = new Set(draggingRegion?.nodeIds);
   const painted = sized.map((node) => {
     const point = moving?.points.get(node.id);
+    if (regionMovement && movingMembers.has(node.id))
+      return {
+        ...node,
+        x: node.x + regionMovement.delta.x,
+        y: node.y + regionMovement.delta.y,
+      };
     return point
       ? {
           ...node,
-          ...(snapTarget ? snapMapNode(node, point, snapTarget) : point),
+          ...(snapTarget
+            ? snapMapNode(geometry(node), point, geometry(snapTarget))
+            : point),
         }
       : node;
   });
+  const paintedLayout = painted.map(geometry);
+  // A node being moved individually should not drag its region boundary along.
+  const fixedMembers = new Map(
+    (moving ? sized.map(geometry) : paintedLayout).map((node) => [
+      node.id,
+      node,
+    ]),
+  );
+  const paintedRegions = regions.map((region) =>
+    growMapRegion(
+      regionMovement?.id === region.id
+        ? {
+            ...region,
+            x: region.x + regionMovement.delta.x,
+            y: region.y + regionMovement.delta.y,
+          }
+        : region,
+      fixedMembers,
+    ),
+  );
+  const bounds = mapBounds(paintedLayout, paintedRegions);
   const selectedNode =
     selected.length === 1
       ? visible.find((node) => node.id === selected[0])
       : undefined;
   const editingNode = visible.find((node) => node.id === editing);
-  const selectedLink = board?.links.find((link) =>
-    sameMapLink(linkSelection, link),
-  );
+  const regionToEdit = regions.find((region) => region.id === editingRegion);
+  const activeRegion = regions.find((region) => region.id === selectedRegion);
+  const selectedLink = [
+    ...(board?.links ?? []),
+    ...(board?.regionLinks ?? []),
+  ].find((link) => sameMapLink(linkSelection, link));
 
   useEffect(() => {
     if (!notice) return;
@@ -196,6 +288,16 @@ export default function LifeMapBoard({
           );
           setSelected((current) => current.filter((id) => shown.has(id)));
           setEditing((current) => (shown.has(current) ? current : ''));
+          setSelectedRegion((current) =>
+            next.board.regions?.some((region) => region.id === current)
+              ? current
+              : '',
+          );
+          setEditingRegion((current) =>
+            next.board.regions?.some((region) => region.id === current)
+              ? current
+              : '',
+          );
           setError('');
           if (typeof update === 'string') setNotice('');
         }
@@ -236,6 +338,18 @@ export default function LifeMapBoard({
     [commit],
   );
 
+  const removeRegion = useCallback(
+    async (id: string) => {
+      if (await commit((current) => removeMapRegion(current, id))) {
+        setSelectedRegion('');
+        setEditingRegion('');
+        setRegionSource('');
+        setNotice('Đã xóa khung vùng. Các ý vẫn được giữ.');
+      }
+    },
+    [commit],
+  );
+
   useEffect(() => {
     if (!board) return;
     const shortcut = (event: KeyboardEvent) => {
@@ -250,16 +364,25 @@ export default function LifeMapBoard({
       )
         return;
       if (event.key === 'Escape') {
-        if (gesture.current?.imageSize) {
+        if (gesture.current) {
           event.preventDefault();
           gesture.current = null;
+          latestMovement.current = null;
+          skipClick.current = true;
           setResizing(null);
+          setMoving(null);
+          setRegionMovement(null);
+          setRegionPreview(null);
+          setSelectionBox(null);
           return;
         }
         if (fullscreen === 'expanded') closeExpanded();
         setEditing('');
         setDraft(null);
         setSelected([]);
+        setSelectedRegion('');
+        setEditingRegion('');
+        setRegionSource('');
         setLinkSelection(null);
         setMode('select');
         return;
@@ -274,7 +397,7 @@ export default function LifeMapBoard({
         event.preventDefault();
         void commit(event.shiftKey || key === 'y' ? 'redo' : 'undo');
       } else if (
-        (selectedLink || selected.length) &&
+        (selectedLink || activeRegion || selected.length) &&
         !event.repeat &&
         !event.ctrlKey &&
         !event.metaKey &&
@@ -283,6 +406,7 @@ export default function LifeMapBoard({
       ) {
         event.preventDefault();
         if (selectedLink) void unlink(selectedLink);
+        else if (activeRegion) void removeRegion(activeRegion.id);
         else void remove(selected);
       }
     };
@@ -294,9 +418,11 @@ export default function LifeMapBoard({
     closeExpanded,
     selected,
     selectedLink,
+    activeRegion,
     commit,
     remove,
     unlink,
+    removeRegion,
     panel,
   ]);
 
@@ -408,11 +534,18 @@ export default function LifeMapBoard({
         }));
         if (
           await commit(
-            (current) => ({ ...current, nodes: [...current.nodes, ...nodes] }),
+            (current) =>
+              assignMapRegions(
+                { ...current, nodes: [...current.nodes, ...nodes] },
+                nodes.map((node) => node.id),
+              ),
             images,
           )
         ) {
           setLinkSelection(null);
+          setSelectedRegion('');
+          setEditingRegion('');
+          setRegionSource('');
           setSelected([nodes.at(-1)!.id]);
           setMode('select');
           setNotice(`Đã thêm ${nodes.length} ảnh.`);
@@ -485,20 +618,26 @@ export default function LifeMapBoard({
             x: centre.x - 77,
             y: centre.y + 56,
           };
-      return {
-        ...current,
-        nodes: [
-          ...current.nodes.map((item) =>
-            item.id === origin?.id && item.collapsed
-              ? { ...item, collapsed: false }
-              : item,
-          ),
-          node,
-        ],
-      };
+      return assignMapRegions(
+        {
+          ...current,
+          nodes: [
+            ...current.nodes.map((item) =>
+              item.id === origin?.id && item.collapsed
+                ? { ...item, collapsed: false }
+                : item,
+            ),
+            node,
+          ],
+        },
+        [id],
+      );
     });
     if (ok) {
       setLinkSelection(null);
+      setSelectedRegion('');
+      setEditingRegion('');
+      setRegionSource('');
       setSelected([id]);
       setEditing(id);
       setMode('select');
@@ -507,6 +646,9 @@ export default function LifeMapBoard({
 
   const edit = (node: MapNode) => {
     setLinkSelection(null);
+    setSelectedRegion('');
+    setEditingRegion('');
+    setRegionSource('');
     setSelected([node.id]);
     setEditing(node.id);
   };
@@ -527,17 +669,20 @@ export default function LifeMapBoard({
   const saveDraft = async (node: MapNode, title: string) => {
     const saved = await commit((current) => {
       const parent = current.nodes.find((item) => item.id === node.parent);
-      return {
-        ...current,
-        nodes: [
-          ...current.nodes.map((item) =>
-            item.id === parent?.id && item.collapsed
-              ? { ...item, collapsed: false }
-              : item,
-          ),
-          { ...node, title, parent: parent?.id },
-        ],
-      };
+      return assignMapRegions(
+        {
+          ...current,
+          nodes: [
+            ...current.nodes.map((item) =>
+              item.id === parent?.id && item.collapsed
+                ? { ...item, collapsed: false }
+                : item,
+            ),
+            { ...node, title, parent: parent?.id },
+          ],
+        },
+        [node.id],
+      );
     });
     if (saved) {
       setDraft((current) => (current?.id === node.id ? null : current));
@@ -586,12 +731,15 @@ export default function LifeMapBoard({
     }
   };
   const select = (node: MapNode, keyboard: boolean, extend: boolean) => {
-    if (!keyboard && skipClick.current) return;
+    if (mode === 'region' || (!keyboard && skipClick.current)) return;
     if (mode === 'link' && selectedNode && selectedNode.id !== node.id) {
       void connect(selectedNode.id, node.id);
       return;
     }
     setLinkSelection(null);
+    setSelectedRegion('');
+    setEditingRegion('');
+    setRegionSource('');
     setSelected((current) =>
       extend && mode === 'select'
         ? current.includes(node.id)
@@ -602,18 +750,44 @@ export default function LifeMapBoard({
     setEditing('');
   };
 
+  const selectRegion = (id: string) => {
+    setSelectedRegion(id);
+    setSelected([]);
+    setLinkSelection(null);
+    setEditing('');
+    setEditingRegion('');
+    setNotice('');
+  };
+
+  const connectRegions = async (from: string, to: string) => {
+    if (await commit((current) => addMapRegionLink(current, from, to))) {
+      selectRegion(from);
+      setRegionSource('');
+      setNotice('Đã nối hai vùng.');
+    }
+  };
+
   const begin = (
     event: ReactPointerEvent<HTMLElement>,
     node?: MapNode,
     resize = false,
+    regionAction?: { region: MapRegion; port?: RegionSide },
   ) => {
     if (!board || gesture.current || event.button !== 0 || !event.isPrimary)
       return;
-    if (!node && (event.target as Element).closest('button')) return;
+    if (!node && !regionAction && (event.target as Element).closest('button'))
+      return;
     setLinkSelection(null);
     skipClick.current = false;
     if (node && mode === 'link') return;
-    const movingNode = mode === 'pan' ? undefined : node;
+    const movingNode = mode === 'pan' || mode === 'region' ? undefined : node;
+    const region = mode === 'select' ? regionAction?.region : undefined;
+    const drawRegion = mode === 'region';
+    if (mode === 'select' && !node && !region) {
+      setSelectedRegion('');
+      setEditingRegion('');
+      setRegionSource('');
+    }
     gesture.current = {
       pointer: event.pointerId,
       start: { x: event.clientX, y: event.clientY },
@@ -625,11 +799,21 @@ export default function LifeMapBoard({
           : [movingNode]
         : [],
       selection: selected,
-      box: !node && mode === 'select' && event.pointerType !== 'touch',
-      create: !node && mode === 'select',
+      box:
+        drawRegion ||
+        (!node &&
+          !region &&
+          mode === 'select' &&
+          event.pointerType !== 'touch'),
+      create: !node && !region && mode === 'select',
       extend: event.shiftKey || event.metaKey || event.ctrlKey,
       moved: false,
-      imageSize: resize ? movingNode?.image : undefined,
+      nodeResize:
+        resize && movingNode
+          ? (movingNode.image ?? nodeSize(movingNode))
+          : undefined,
+      region,
+      port: region ? regionAction?.port : undefined,
     };
     if (!node) viewport.current?.focus({ preventScroll: true });
     event.currentTarget.setPointerCapture(event.pointerId);
@@ -648,12 +832,51 @@ export default function LifeMapBoard({
     if (!action.moved) setEditing('');
     action.moved = true;
     const view = action.camera;
-    if (action.imageSize && action.node?.image) {
-      const { width, height } = action.node.image;
-      const delta =
-        (dx * width + dy * height) / (view.zoom * (width ** 2 + height ** 2));
-      action.imageSize = scaleMapImage(action.node.image, 1 + delta);
-      setResizing({ id: action.node.id, image: action.imageSize });
+    if (action.nodeResize && action.node) {
+      const node = action.node;
+      if (node.image) {
+        const { width, height } = node.image;
+        const delta =
+          (dx * width + dy * height) / (view.zoom * (width ** 2 + height ** 2));
+        action.nodeResize = scaleMapImage(node.image, 1 + delta);
+      } else {
+        action.nodeResize = resizeMapText(
+          nodeSize(node),
+          dx / view.zoom,
+          dy / view.zoom,
+        );
+      }
+      setResizing({ id: node.id, size: action.nodeResize });
+      return;
+    }
+    if (action.region) {
+      if (action.port) {
+        const end = {
+          x: (mouse.current.x - view.x) / view.zoom,
+          y: (mouse.current.y - view.y) / view.zoom,
+        };
+        const from = action.region;
+        const target = regionAt(paintedRegions, end, from.id);
+        action.targetRegion = target?.id;
+        const ax = action.port === 'left' ? from.x : from.x + from.width;
+        const ay = from.y + from.height / 2;
+        const bend =
+          ax +
+          (action.port === 'left' ? -1 : 1) *
+            Math.max(24, Math.abs(end.x - ax) / 2);
+        setRegionPreview({
+          target: target?.id,
+          path: target
+            ? regionLinkPath(from, target)
+            : `M ${ax} ${ay} C ${bend} ${ay}, ${end.x} ${end.y}, ${end.x} ${end.y}`,
+        });
+      } else {
+        action.delta = {
+          x: Math.round(dx / view.zoom),
+          y: Math.round(dy / view.zoom),
+        };
+        setRegionMovement({ id: action.region.id, delta: action.delta });
+      }
       return;
     }
     if (action.box) {
@@ -671,7 +894,7 @@ export default function LifeMapBoard({
         height: Math.abs(y - endY),
       };
       setSelectionBox(box);
-      const hits = visible.filter((node) => {
+      const hits = visible.map(geometry).filter((node) => {
         const { width, height } = nodeSize(node);
         const left = node.x * view.zoom + view.x,
           top = node.y * view.zoom + view.y;
@@ -682,6 +905,16 @@ export default function LifeMapBoard({
           top + height * view.zoom > box.y
         );
       });
+      if (mode === 'region')
+        action.regionBox = {
+          rect: {
+            x: (box.x - view.x) / view.zoom,
+            y: (box.y - view.y) / view.zoom,
+            width: box.width / view.zoom,
+            height: box.height / view.zoom,
+          },
+          nodes: hits,
+        };
       setSelected([
         ...new Set([
           ...(action.extend ? action.selection : []),
@@ -706,8 +939,8 @@ export default function LifeMapBoard({
       points.size === 1 && board
         ? nearbyMapNode(
             board,
-            { ...action.node, ...points.get(action.node.id)! },
-            visible,
+            { ...geometry(action.node), ...points.get(action.node.id)! },
+            visible.map(geometry),
             { x, y },
             view.zoom,
           )
@@ -723,22 +956,70 @@ export default function LifeMapBoard({
     const action = gesture.current;
     if (!action || action.pointer !== event.pointerId) return;
     gesture.current = null;
-    if (action.imageSize && action.node) {
-      const size = action.imageSize;
+    skipClick.current = action.moved;
+    if (action.nodeResize && action.node) {
+      const size = action.nodeResize;
       if (cancelled || !action.moved) setResizing(null);
-      else
-        void resizeImage(action.node.id, () => size).finally(() => {
-          setResizing((current) => (current?.image === size ? null : current));
+      else {
+        const node = action.node;
+        const saved = node.image
+          ? resizeImage(node.id, () => size)
+          : patchNode(node.id, { textSize: size });
+        void saved.finally(() => {
+          setResizing((current) => (current?.size === size ? null : current));
         });
+      }
       return;
     }
     const movement = latestMovement.current;
     latestMovement.current = null;
     setMoving(null);
     setSelectionBox(null);
-    skipClick.current = action.moved;
+    setRegionMovement(null);
+    setRegionPreview(null);
     if (cancelled) {
       if (action.box) setSelected(action.selection);
+      return;
+    }
+    if (action.region) {
+      if (action.port && action.targetRegion) {
+        void connectRegions(action.region.id, action.targetRegion);
+      } else if (!action.port && action.delta) {
+        const { id } = action.region;
+        const delta = action.delta;
+        selectRegion(id);
+        void commit((current) => moveMapRegion(current, id, delta));
+      }
+      return;
+    }
+    if (action.regionBox) {
+      const { rect, nodes } = action.regionBox;
+      if (
+        rect.width * action.camera.zoom < 12 ||
+        rect.height * action.camera.zoom < 12
+      ) {
+        setSelected(action.selection);
+        return;
+      }
+      const id = crypto.randomUUID();
+      const picked = new Set(nodes.map((node) => node.id));
+      void commit((current) => {
+        const members = current.nodes
+          .filter((node) => picked.has(node.id))
+          .map(geometry);
+        return addMapRegion(
+          current,
+          id,
+          rect,
+          members.map((node) => node.id),
+          members.length ? mapBounds(members) : undefined,
+        );
+      }).then((saved) => {
+        if (!saved) return;
+        setMode('select');
+        selectRegion(id);
+        setEditingRegion(id);
+      });
       return;
     }
     if (action.create && !action.moved && !action.extend) {
@@ -762,7 +1043,9 @@ export default function LifeMapBoard({
         nodes: current.nodes.map((node) => {
           const point = movement.points.get(node.id);
           if (!point) return node;
-          const position = target ? snapMapNode(node, point, target) : point;
+          const position = target
+            ? snapMapNode(geometry(node), point, geometry(target))
+            : point;
           return {
             ...node,
             x: Math.round(position.x),
@@ -770,9 +1053,12 @@ export default function LifeMapBoard({
           };
         }),
       };
-      return target
-        ? addMapLink(repositioned, movement.id, target.id)
-        : repositioned;
+      const assigned = assignMapRegions(
+        repositioned,
+        movement.points.keys(),
+        (node) => ({ x: node.x, y: node.y, ...nodeSize(geometry(node)) }),
+      );
+      return target ? addMapLink(assigned, movement.id, target.id) : assigned;
     });
   };
 
@@ -827,6 +1113,23 @@ export default function LifeMapBoard({
               <Plus size={17} /> Thêm nút
             </button>
             <button
+              aria-pressed={mode === 'region'}
+              disabled={!board}
+              title="Kéo để vẽ một khung nhóm trên bản đồ"
+              onClick={() => {
+                setSelected([]);
+                setSelectedRegion('');
+                setEditing('');
+                setEditingRegion('');
+                setLinkSelection(null);
+                setRegionSource('');
+                setNotice('');
+                setMode(mode === 'region' ? 'select' : 'region');
+              }}
+            >
+              <SquareDashed size={17} /> Tạo vùng
+            </button>
+            <button
               aria-pressed={mode === 'link'}
               disabled={!board}
               onClick={() => {
@@ -844,10 +1147,13 @@ export default function LifeMapBoard({
               <Unlink2 size={17} /> Gỡ liên kết
             </button>
             <button
-              disabled={!selectedNode}
-              aria-label="Sửa nút đã chọn"
-              title="Sửa nút đã chọn"
-              onClick={() => selectedNode && edit(selectedNode)}
+              disabled={!selectedNode && !activeRegion}
+              aria-label={activeRegion ? 'Sửa vùng đã chọn' : 'Sửa nút đã chọn'}
+              title={activeRegion ? 'Sửa vùng đã chọn' : 'Sửa nút đã chọn'}
+              onClick={() => {
+                if (activeRegion) setEditingRegion(activeRegion.id);
+                else if (selectedNode) edit(selectedNode);
+              }}
             >
               <Pencil size={16} />
             </button>
@@ -875,10 +1181,14 @@ export default function LifeMapBoard({
               <Redo2 size={17} />
             </button>
             <button
-              disabled={!selected.length}
+              disabled={!selected.length && !activeRegion && !selectedLink}
               aria-label="Xóa mục đã chọn"
               title="Xóa mục đã chọn (Delete)"
-              onClick={() => void remove(selected)}
+              onClick={() => {
+                if (selectedLink) void unlink(selectedLink);
+                else if (activeRegion) void removeRegion(activeRegion.id);
+                else void remove(selected);
+              }}
             >
               <Trash2 size={16} />
             </button>
@@ -929,7 +1239,7 @@ export default function LifeMapBoard({
                 '--map-inverse-zoom': 1 / camera.zoom,
               } as CSSProperties
             }
-            onPointerDown={begin}
+            onPointerDown={(event) => begin(event)}
             onPointerMove={move}
             onPointerUp={finish}
             onPointerCancel={(event) => finish(event, true)}
@@ -957,10 +1267,54 @@ export default function LifeMapBoard({
                 transform: `translate(${camera.x}px, ${camera.y}px) scale(${camera.zoom})`,
               }}
             >
+              {paintedRegions.map((region, index) => (
+                <LifeMapRegionCard
+                  key={region.id}
+                  region={region}
+                  alternate={index % 2 === 1}
+                  selected={
+                    selectedRegion === region.id || regionSource === region.id
+                  }
+                  target={regionPreview?.target === region.id}
+                  onDrag={(event) => {
+                    event.stopPropagation();
+                    begin(event, undefined, false, { region });
+                  }}
+                  onSelect={(keyboard) => {
+                    if (mode !== 'select' || (!keyboard && skipClick.current))
+                      return;
+                    if (regionSource && regionSource !== region.id)
+                      void connectRegions(regionSource, region.id);
+                    else selectRegion(region.id);
+                  }}
+                  onEdit={() => {
+                    if (mode === 'select') setEditingRegion(region.id);
+                  }}
+                  onLinkStart={(event, port) => {
+                    event.stopPropagation();
+                    begin(event, undefined, false, { region, port });
+                  }}
+                  onLink={(keyboard) => {
+                    if (mode !== 'select' || (!keyboard && skipClick.current))
+                      return;
+                    if (regionSource && regionSource !== region.id)
+                      void connectRegions(regionSource, region.id);
+                    else {
+                      selectRegion(region.id);
+                      setRegionSource(
+                        regionSource === region.id ? '' : region.id,
+                      );
+                    }
+                  }}
+                />
+              ))}
               {board && (
                 <LifeMapLinks
-                  nodes={draft ? [...painted, draft] : painted}
+                  nodes={draft ? [...paintedLayout, draft] : paintedLayout}
                   links={board.links}
+                  regions={paintedRegions}
+                  regionLinks={board.regionLinks}
+                  regionPreview={regionPreview?.path}
                   selected={selectedLink}
                   onSelect={
                     mode === 'select' && !draft
@@ -968,6 +1322,9 @@ export default function LifeMapBoard({
                           if (gesture.current) return;
                           setLinkSelection(link);
                           setSelected([]);
+                          setSelectedRegion('');
+                          setEditingRegion('');
+                          setRegionSource('');
                           setEditing('');
                           setNotice('');
                         }
@@ -985,6 +1342,7 @@ export default function LifeMapBoard({
                   key={node.id}
                   node={node}
                   scope={scope}
+                  onMeasure={measure}
                   selected={
                     selected.includes(node.id) || !!moving?.points.has(node.id)
                   }
@@ -997,25 +1355,39 @@ export default function LifeMapBoard({
                     begin(event, node);
                   }}
                   onResizeStart={
-                    mode === 'select' &&
-                    selectedNode?.id === node.id &&
-                    node.image
+                    mode === 'select' && selectedNode?.id === node.id
                       ? (event) => {
                           event.stopPropagation();
                           begin(event, node, true);
                         }
                       : undefined
                   }
-                  onResizeKey={(factor) => {
-                    if (!gesture.current)
+                  onResizeKey={(key) => {
+                    if (gesture.current) return;
+                    if (node.image) {
+                      const grow = key === 'ArrowRight' || key === 'ArrowDown';
                       void resizeImage(node.id, (size) =>
-                        scaleMapImage(size, factor),
+                        scaleMapImage(size, grow ? 1.1 : 1 / 1.1),
                       );
+                    } else {
+                      const dx =
+                        key === 'ArrowRight'
+                          ? 16
+                          : key === 'ArrowLeft'
+                            ? -16
+                            : 0;
+                      const dy =
+                        key === 'ArrowDown' ? 12 : key === 'ArrowUp' ? -12 : 0;
+                      void patchNode(node.id, {
+                        textSize: resizeMapText(nodeSize(node), dx, dy),
+                      });
+                    }
                   }}
                   onSelect={(keyboard, extend) =>
                     select(node, keyboard, extend)
                   }
                   onEdit={() => {
+                    if (mode !== 'select') return;
                     if (node.flashDeckId) openDeck(node.flashDeckId);
                     else edit(node);
                   }}
@@ -1042,6 +1414,7 @@ export default function LifeMapBoard({
               <div
                 aria-hidden="true"
                 className="life-map-selection"
+                data-region={mode === 'region' || undefined}
                 style={{
                   left: selectionBox.x,
                   top: selectionBox.y,
@@ -1054,18 +1427,22 @@ export default function LifeMapBoard({
           <div className="life-map-status" role="status">
             {importing
               ? 'Đang thêm ảnh…'
-              : mode === 'link'
-                ? selectedNode
-                  ? 'Chọn nút cần nối.'
-                  : 'Chọn nút bắt đầu.'
-                : !board && !error
-                  ? 'Đang mở Life Map…'
-                  : selectedLink
-                    ? 'Đã chọn mũi tên. Bấm Gỡ liên kết hoặc nhấn Delete.'
-                    : notice ||
-                      (selected.length > 1
-                        ? `Đã chọn ${selected.length} mục`
-                        : '')}
+              : mode === 'region'
+                ? 'Kéo để vẽ khung quanh các ý cần gom.'
+                : regionSource
+                  ? 'Chọn chấm ở viền vùng thứ hai để nối.'
+                  : mode === 'link'
+                    ? selectedNode
+                      ? 'Chọn nút cần nối.'
+                      : 'Chọn nút bắt đầu.'
+                    : !board && !error
+                      ? 'Đang mở Life Map…'
+                      : selectedLink
+                        ? 'Đã chọn mũi tên. Bấm Gỡ liên kết hoặc nhấn Delete.'
+                        : notice ||
+                          (selected.length > 1
+                            ? `Đã chọn ${selected.length} mục`
+                            : '')}
           </div>
           {board && (
             <button
@@ -1096,7 +1473,20 @@ export default function LifeMapBoard({
                 viewBox={`${bounds.x - 30} ${bounds.y - 30} ${bounds.width + 60} ${bounds.height + 60}`}
                 aria-hidden="true"
               >
-                {sized.map((node) => (
+                {paintedRegions.map(({ id, x, y, width, height }) => (
+                  <rect
+                    key={id}
+                    x={x}
+                    y={y}
+                    width={width}
+                    height={height}
+                    rx="8"
+                    fill="#d3ac6720"
+                    stroke="#d3ac67"
+                    strokeWidth="8"
+                  />
+                ))}
+                {paintedLayout.map((node) => (
                   <rect
                     key={node.id}
                     x={node.x}
@@ -1144,6 +1534,33 @@ export default function LifeMapBoard({
               close={() => setEditing('')}
               save={(patch) => patchNode(editingNode.id, patch)}
               remove={() => void remove([editingNode.id])}
+            />
+          )}
+          {regionToEdit && (
+            <LifeMapRegionInspector
+              key={regionToEdit.id}
+              region={regionToEdit}
+              close={() => setEditingRegion('')}
+              save={(title) =>
+                commit((current) => {
+                  if (
+                    !current.regions?.some(
+                      (region) =>
+                        region.id === regionToEdit.id && region.title !== title,
+                    )
+                  )
+                    return current;
+                  return {
+                    ...current,
+                    regions: current.regions.map((region) =>
+                      region.id === regionToEdit.id
+                        ? { ...region, title }
+                        : region,
+                    ),
+                  };
+                })
+              }
+              remove={() => void removeRegion(regionToEdit.id)}
             />
           )}
         </div>

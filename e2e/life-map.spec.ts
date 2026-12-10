@@ -161,7 +161,7 @@ test('Life Map creates, edits, collapses and connects branches and keeps them on
   await page
     .getByRole('button', { name: 'Sửa nút đã chọn', exact: true })
     .click();
-  await expect(form.getByLabel('Ghi chú', { exact: true })).toHaveValue(
+  await expect(form.getByLabel('Ghi chú', { exact: true })).toHaveText(
     'Luyện mỗi ngày',
   );
   await expect(
