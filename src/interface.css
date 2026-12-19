@@ -1809,7 +1809,7 @@ footer {
   padding-top: 1px;
 }
 .checklist .checklist-row {
-  padding-right: 40px;
+  padding-right: 82px;
 }
 .checklist .step-materials {
   margin: 0;
@@ -1819,7 +1819,7 @@ footer {
 }
 .checklist .step-materials > summary {
   position: absolute;
-  right: 0;
+  right: 42px;
   top: 10px;
   min-height: 36px;
   max-width: 38px;
@@ -2427,4 +2427,56 @@ body:has(.app-shell--fixed) {
   .app-shell--fixed .guide-trigger > span {
     display: none;
   }
+}
+
+.step-note-toggle,
+.material-tabs button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  color: #c6bdad;
+  background: transparent;
+  border: 0;
+  cursor: pointer;
+  font: inherit;
+  padding: 4px;
+  min-height: 36px;
+}
+.checklist .step-note-toggle {
+  position: absolute;
+  right: 0;
+  top: 10px;
+  width: 40px;
+  color: #e7ba65;
+  font-size: 12px;
+}
+.material-tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  border-bottom: 1px solid #403a30;
+  margin-bottom: 12px;
+}
+.material-tabs button[aria-pressed='true'] {
+  color: #efc36d;
+  border-bottom: 2px solid currentColor;
+}
+.step-note {
+  border-left: 3px solid #efc36d;
+}
+.step-note p {
+  white-space: pre-wrap;
+  line-height: 1.55;
+  font-size: 14px;
+}
+.step-materials textarea {
+  width: 100%;
+  resize: vertical;
+  font: inherit;
+  color: inherit;
+  background: #101110;
+  border: 1px solid #494237;
+  border-radius: 10px;
+  padding: 10px;
 }

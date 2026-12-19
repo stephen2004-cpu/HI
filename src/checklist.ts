@@ -10,6 +10,7 @@ export type ChecklistFile = {
 export type StepDocument = {
   id: string;
   name: string;
+  note?: string;
   url?: string;
   file?: ChecklistFile;
 };
@@ -66,6 +67,11 @@ export function validStepDocument(value: unknown): value is StepDocument {
     typeof d.name === 'string' &&
     !!d.name.trim() &&
     d.name.length <= 200 &&
+    (d.note === undefined ||
+      (typeof d.note === 'string' &&
+        !!d.note.trim() &&
+        d.url === undefined &&
+        f === undefined)) &&
     (d.url === undefined ||
       (typeof d.url === 'string' && !!documentURL(d.url))) &&
     (f === undefined ||

@@ -258,3 +258,33 @@ test('a failed autosave preserves order and documents, reports failure, and redu
   );
   expect(await saved(page)).toEqual(before);
 });
+
+test('step notes persist independently and support editing and deletion', async ({
+  page,
+}) => {
+  await setup(page);
+  const step = page.locator('.checklist-step').first();
+  await step.locator('.step-note-toggle').click();
+  const body = step.locator('textarea');
+  for (const text of ['Dòng một\nDòng hai', 'Ghi chú khác']) {
+    await body.fill(text);
+    await step.getByText('Lưu ghi chú', { exact: true }).click();
+  }
+  expect((await saved(page)).checklist[1].documents ?? []).toHaveLength(0);
+  await page.reload();
+  await page
+    .locator('.task-card')
+    .getByRole('button', { name: 'Sửa', exact: true })
+    .click();
+  await step.locator('.step-note-toggle').click();
+  const notes = step.locator('.step-note');
+  await expect(notes).toHaveCount(2);
+  await notes.first().getByText('Sửa').click();
+  await expect(body).toHaveValue('Dòng một\nDòng hai');
+  await body.fill('Đã sửa');
+  await step.getByText('Lưu ghi chú', { exact: true }).click();
+  page.once('dialog', (d) => d.accept());
+  await notes.last().getByText('Xóa').click();
+  await expect(notes).toHaveCount(1);
+  expect((await saved(page)).checklist[0].documents[0].note).toBe('Đã sửa');
+});
