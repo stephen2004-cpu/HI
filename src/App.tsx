@@ -1,3 +1,4 @@
+import Celebration, { RewardContext, type Reward } from './components/Celebration';
 import {
   focusSelection,
   freeFocus,
@@ -436,6 +437,7 @@ export default function App() {
     () => data.snapshot.run?.mode || 'timer',
   );
   const [now, setNow] = useState(Date.now());
+  const [reward, setReward] = useState<Reward|null>(null);
   const [notice, setNotice] = useState('');
   const [alarm, setAlarm] = useState<{ message: string; sound: Sound } | null>(
     null,
@@ -686,6 +688,10 @@ export default function App() {
         setData(next);
         const finished = result.completed[result.completed.length - 1];
         const nextRun = result.snapshot.run;
+        if (d.snapshot.run?.mode === 'study') {
+          const total = d.snapshot.run.sessions.length;
+          setReward({id:result.snapshot.history[0].id,step:nextRun?.index || total,total});
+        }
         const message = nextRun
           ? `Đã hoàn thành ${finished.name}. Tiếp theo: ${current(nextRun).name}.`
           : `Đã hoàn thành ${finished.name}. Bạn đã làm rất tốt!`;
@@ -1013,7 +1019,9 @@ export default function App() {
         )}
       </div>
       {!onLifeMap && focusReturn}
+      {reward && createPortal(<Celebration key={reward.id} reward={reward} dismiss={setReward} silence={alarm ? silenceAlarm : undefined}/>,document.fullscreenElement ?? document.body)}
       <main ref={main}>
+        <RewardContext.Provider value={setReward}>
         {reviewState.error && (
           <p role="alert">
             Không đọc được dữ liệu kết quả phiên. Dữ liệu gốc vẫn được giữ, tạm
@@ -1621,6 +1629,7 @@ export default function App() {
             </div>
           </>
         )}
+        </RewardContext.Provider>
       </main>
       {!fixedWorkspace && (
         <>

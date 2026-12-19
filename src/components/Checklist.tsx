@@ -1,3 +1,5 @@
+import { RewardContext } from './Celebration';
+import { useContext } from 'react';
 import { useRef, useState, useEffect } from 'react';
 import { ListTodo, GripVertical, Trash2, Plus } from 'lucide-react';
 import {
@@ -125,6 +127,7 @@ export default function Checklist({
   draftOnly?: boolean;
   change: (patch: Partial<Task>, persist?: boolean) => boolean | void;
 }) {
+  const celebrate = useContext(RewardContext);
   const steps = task.checklist ?? [];
   const { done, total } = checklistProgress(steps);
   const latest = useRef({ steps, change, task });
@@ -256,9 +259,12 @@ export default function Checklist({
                   );
                 }
               }}
-              patch={(patch) =>
-                updateStep(step.id, (s) => ({ ...s, ...patch }))
-              }
+              patch={(patch) => {
+                const saved = updateStep(step.id, (s) => ({ ...s, ...patch }));
+                if (saved && patch.done && !step.done) {
+                  celebrate({ id: crypto.randomUUID(), step: done + 1, total });
+                }
+              }}
               remove={() =>
                 save(latest.current.steps.filter((s) => s.id !== step.id))
               }
