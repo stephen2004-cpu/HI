@@ -24,6 +24,7 @@ begin
            case
              when e->>'id'='start' then e->>'coins'='50' and e->>'xp'='0'
              when e->>'id'='welcome' then e->>'coins'='0' and e->>'xp'='25'
+             when left(e->>'id',2)='c:' then e->>'coins'='1' and e->>'xp'='1'
              when left(e->>'id',2) in ('t:','h:') then e->>'coins'='5' and e->>'xp'='5'
              when left(e->>'id',2) in ('w:','s:') then e->>'coins'='50' and e->>'xp'='25'
              when left(e->>'id',2)='f:' then (e->>'coins')::integer between 0 and (e->>'xp')::integer

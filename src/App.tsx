@@ -437,7 +437,7 @@ export default function App() {
     } else focusTask(id);
   };
   const [data, setData] = useState<Saved>(load);
-  const falcon = useFalcon(planner,updatePlanner,taskState.tasks,habitState.habits,data.snapshot.history,!!data.snapshot.run)
+  const falcon = useFalcon(planner,updatePlanner,taskState.tasks,habitState.habits,data.snapshot.history,data.snapshot.run)
   const dataRef = useRef(data);
   dataRef.current = data;
   const [mode, setMode] = useState<Mode>(

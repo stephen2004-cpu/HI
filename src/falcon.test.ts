@@ -31,13 +31,13 @@ const session = (start: number, end: number, id = 'A'): RecordEntry => ({
   type: 'Học tập',
 });
 it.each([
-  [25, 25, 20],
-  [60, 60, 48],
-  [75, 72, 57],
-  [120, 108, 84],
-  [240, 156, 132],
-  [300, 168, 144],
-])('daily curve at %i minutes', (m, xp, coins) =>
+  [1, 2, 1],
+  [5, 10, 5],
+  [25, 50, 25],
+  [60, 120, 60],
+  [120, 240, 120],
+  [480, 960, 480],
+])('flat rate at %i minutes', (m, xp, coins) =>
   expect(focusPay(m * 60000)).toEqual({ xp, coins }),
 );
 it('credits partial minutes, avoids overlaps and replay, gives welcome once', () => {
@@ -46,11 +46,11 @@ it('credits partial minutes, avoids overlaps and replay, gives welcome once', ()
     session(time, time + 3 * 60000),
   ];
   const game = collect(fresh(), { ...a, history }, time + 25 * 60000);
-  expect(game).toMatchObject({ xp: 50, coins: 70 });
+  expect(game).toMatchObject({ xp: 75, coins: 75 });
   expect(collect(game, { ...a, history }, time + 26 * 60000)).toBe(game);
-  expect(estimate(game, 1500, new Date(time + 25 * 60000))).toEqual({
-    xp: 25,
-    coins: 20,
+  expect(estimate(game, 1500)).toEqual({
+    xp: 50,
+    coins: 25,
   });
   expect(stage(game)).toBe(1);
   expect(buy(game, 6)).toBe(false);
@@ -59,7 +59,7 @@ it('credits partial minutes, avoids overlaps and replay, gives welcome once', ()
   game.coins++;
   expect(validFalcon(game)).toBe(false);
 });
-it('skips pauses and breaks and resets the rate at local midnight', () => {
+it('skips pauses and breaks and keeps a fixed rate across midnight', () => {
   const mid = +new Date('2026-10-06T00:00:00');
   const history: RecordEntry[] = [
     {
@@ -73,11 +73,11 @@ it('skips pauses and breaks and resets the rate at local midnight', () => {
     { ...session(time, time + 600000, 'B'), type: 'Nghỉ ngơi' },
   ];
   expect(collect(fresh(), { ...a, history }, mid + 300000)).toMatchObject({
-    xp: 90,
-    coins: 102,
+    xp: 155,
+    coins: 115,
   });
 });
-it('caps rewards per day and excludes existing work and work while disabled', () => {
+it('pays every task and habit and excludes existing work and work while disabled', () => {
   const tasks = Array.from({ length: 8 }, (_, i) => ({
     id: String(i),
     completed: true,
@@ -88,7 +88,7 @@ it('caps rewards per day and excludes existing work and work while disabled', ()
   })) as Activity['habits'];
   const input = { ...a, tasks, habits };
   const game = collect(fresh(), input, time);
-  expect(game.xp).toBe(40);
+  expect(game.xp).toBe(80);
   expect(collect(game, input, time + 86400000)).toBe(game);
   expect(collect(createFalcon('A', 1, input, time), input, time).xp).toBe(0);
   game.mode = 'Tắt';
@@ -111,4 +111,48 @@ it('credits each weekly milestone only once', () => {
   const game = collect(fresh(), { ...a, items }, time);
   expect(game.xp).toBe(50);
   expect(collect(game, { ...a, items }, time)).toBe(game);
+});
+
+it('pays six steps plus their task once and preserves old balances', () => {
+  const tasks = [
+    {
+      id: 'report',
+      completed: true,
+      checklist: Array.from({ length: 6 }, (_, i) => ({
+        id: String(i),
+        done: true,
+      })),
+    },
+  ] as Activity['tasks'];
+  const done = { ...a, tasks };
+  const g = collect(fresh(), done, time);
+  expect(g).toMatchObject({ xp: 11, coins: 61 });
+  expect(collect(collect(g, a, time), done, time)).toBe(g);
+  const old = fresh();
+  delete old.minuteRemainder;
+  const migrated = collect(
+    old,
+    { ...a, tasks: tasks.map((t) => ({ ...t, completed: false })) },
+    time,
+  );
+  expect(migrated).toMatchObject({ xp: 0, coins: 50 });
+  expect(collect(migrated, done, time).xp).toBe(5);
+});
+it('credits running minutes once, carries seconds through reload and closes without duplication', () => {
+  const part = (s: number) => session(time, time + s * 1000);
+  let g = collect(fresh(), a, time + 61000, part(61));
+  expect(g).toMatchObject({ coins: 51, xp: 2 });
+  g = collect(JSON.parse(JSON.stringify(g)), a, time + 600000, part(600));
+  expect(g).toMatchObject({ coins: 60, xp: 45 });
+  g = collect(g, { ...a, history: [part(630)] }, time + 630000);
+  expect(g).toMatchObject({ coins: 60, xp: 45, minuteRemainder: 30000 });
+  const second = session(time + 700000, time + 730000, 'B');
+  expect(estimate(g, 30)).toEqual({ xp: 2, coins: 1 });
+  const final = collect(
+    g,
+    { ...a, history: [second, part(630)] },
+    time + 730000,
+  );
+  expect(final).toMatchObject({ xp: 47, coins: 61 });
+  expect(validFalcon(final)).toBe(true);
 });

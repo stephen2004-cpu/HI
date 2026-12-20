@@ -164,10 +164,7 @@ export default function FalconIsland({
             }}
           >
             <h2>Chọn người bạn đồng hành</h2>
-            <p>
-              Nhận 50 xu và một tổ ấm. Hoàn thành phiên Focus 25 phút đầu tiên
-              để đón chim non.
-            </p>
+            <p>Nhận 50 xu và một tổ ấm. Tích đủ 50 EXP để đón chim non.</p>
             <div className="fa-row">
               {colors.map((c, i) => (
                 <button
@@ -483,17 +480,14 @@ export default function FalconIsland({
               <details>
                 <summary>Cách nhận xu và EXP</summary>
                 <p>
-                  Mỗi 5 phút Focus trong giờ đầu nhận 5 EXP và 4 xu. Giờ thứ hai
-                  nhận 4 EXP và 3 xu. Giờ thứ ba và thứ tư nhận 2 EXP và 2 xu.
-                  Từ giờ thứ năm nhận 1 EXP và 1 xu.
+                  Mỗi phút Focus được 2 EXP và 1 xu, không giới hạn thời gian.
+                  Giây lẻ được cộng dồn. Không tính giờ nghỉ và tạm dừng.
                 </p>
+                <p>Phiên đầu tiên đủ 10 phút được tặng thêm 25 EXP một lần.</p>
                 <p>
-                  Phiên đầu tiên đủ 10 phút được tặng thêm 25 EXP một lần. Thời
-                  gian lẻ cộng dồn trong ngày.
-                </p>
-                <p>
-                  Mỗi Task hoặc thói quen hoàn thành nhận 5 EXP và 5 xu. Mỗi
-                  ngày thưởng tối đa 5 Task và 3 thói quen.
+                  Mỗi bước hoàn thành nhận 1 EXP và 1 xu. Hoàn thành cả Task
+                  hoặc một thói quen nhận 5 EXP và 5 xu. Không giới hạn số lượng
+                  mỗi ngày.
                 </p>
                 <p>
                   Trong Tuần của mình, hoàn thành 3 việc gắn sao hoặc 80% kế

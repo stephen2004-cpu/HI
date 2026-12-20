@@ -23,20 +23,28 @@ test('first real Focus, shop, reload and family', async ({
   await expect(
     page.getByRole('button', { name: 'Tạm dừng', exact: true }),
   ).toBeVisible();
-  await page.clock.fastForward(1501000);
+
   const balance = () =>
     page.evaluate(
       () =>
         JSON.parse(localStorage.getItem('lbd-focus-v2-planner')!).preferences
           .falcon.coins,
     );
-  await expect.poll(balance).toBe(70);
+  await page.clock.fastForward(61000);
+  await expect.poll(balance).toBe(51);
+  await page.getByRole('button', { name: 'Tạm dừng', exact: true }).click();
+  await page.clock.fastForward(120000);
+  await expect.poll(balance).toBe(51);
+  await page.reload();
+  await page.getByRole('button', { name: 'Tiếp tục', exact: true }).click();
+  await page.clock.fastForward(1440000);
+  await expect.poll(balance).toBe(75);
   await page.goto('/#LBD%20Falcon');
   await page.reload();
   await expect(game).toContainText('Chào đời');
   await click('Cửa hàng');
   await click('Mua & cho ăn');
-  await expect.poll(balance).toBe(65);
+  await expect.poll(balance).toBe(70);
   await page.evaluate(() => {
     const k = 'lbd-focus-v2-planner';
     const d = JSON.parse(localStorage.getItem(k)!);
@@ -46,8 +54,8 @@ test('first real Focus, shop, reload and family', async ({
       at: Date.now(),
       bird: 'Mây',
       label: 'Test',
-      coins: 135,
-      xp: 2960,
+      coins: 130,
+      xp: 2935,
     });
     localStorage.setItem(k, JSON.stringify(d));
   });

@@ -38,6 +38,7 @@ type Entry = {
   xp: number;
   coins: number;
   bird: string;
+  liveMs?: number;
 };
 type Family = {
   name: string;
@@ -60,6 +61,7 @@ export type Falcon = {
   owned: number[];
   gear: number[];
   ranges: Span[];
+  minuteRemainder?: number;
   seen: number;
 };
 export type Activity = {
@@ -75,6 +77,10 @@ export function validFalcon(v: unknown): v is Falcon {
   return (
     !!f &&
     modes.includes(f.mode) &&
+    (f.minuteRemainder === undefined ||
+      (Number.isFinite(f.minuteRemainder) &&
+        f.minuteRemainder >= 0 &&
+        f.minuteRemainder < 60000)) &&
     [f.since, f.coins, f.xp, f.total, f.seen].every(
       (n) => Number.isSafeInteger(n) && n >= 0,
     ) &&
@@ -94,6 +100,8 @@ export function validFalcon(v: unknown): v is Falcon {
     f.log.every(
       (e) =>
         e &&
+        (e.liveMs === undefined ||
+          (Number.isFinite(e.liveMs) && e.liveMs >= 0)) &&
         typeof e.id === 'string' &&
         typeof e.bird === 'string' &&
         typeof e.label === 'string' &&
@@ -122,17 +130,25 @@ export function stage(f: Falcon) {
   );
 }
 export function focusPay(ms: number) {
-  const n = Math.floor(ms / 300000);
-  const a = Math.min(n, 12),
-    b = Math.min(12, n - a),
-    c = Math.min(24, n - a - b),
-    d = n - a - b - c;
-  return { xp: 5 * a + 4 * b + 2 * c + d, coins: 4 * a + 3 * b + 2 * c + d };
+  const coins = Math.floor(ms / 60000);
+  return { xp: coins * 2, coins };
+}
+function steps(a: Activity) {
+  return a.tasks.flatMap((t) =>
+    t.deletedAt
+      ? []
+      : (t.checklist ?? [])
+          .filter((step) => step.done)
+          .map((step) => 'c:' + JSON.stringify([t.id, step.id])),
+  );
 }
 function events(a: Activity) {
-  const ids = a.tasks
-    .filter((t) => t.completed && !t.deletedAt && !t.habitId)
-    .map((t) => 't:' + t.id);
+  const ids = [
+    ...steps(a),
+    ...a.tasks
+      .filter((t) => t.completed && !t.deletedAt && !t.habitId)
+      .map((t) => 't:' + t.id),
+  ];
   for (const h of a.habits)
     if (h.logs[a.today] === 'done') ids.push('h:' + a.today + ':' + h.id);
   if (
@@ -151,6 +167,7 @@ export function createFalcon(
   now: number,
 ): Falcon {
   return {
+    minuteRemainder: 0,
     mode: 'Nhẹ nhàng',
     since: now,
     coins: 50,
@@ -202,43 +219,55 @@ function duration(spans: Span[], from: number, to: number) {
     0,
   );
 }
-export function collect(state: Falcon, a: Activity, now: number) {
+export function collect(
+  state: Falcon,
+  a: Activity,
+  now: number,
+  live?: RecordEntry,
+) {
   if (state.mode === 'Tắt') return state;
-  const known = new Set([...state.ignore, ...state.log.map((e) => e.id)]);
-  const f = { ...state, log: [...state.log] };
-  const today = new Date(now);
-  today.setHours(0, 0, 0, 0);
+  // Upgrade once without paying retroactively for old checklist ticks or recalculating balances.
+  const upgrade = state.minuteRemainder === undefined;
+  const f = {
+    ...state,
+    minuteRemainder: state.minuteRemainder ?? 0,
+    ignore: upgrade ? [...state.ignore, ...steps(a)] : state.ignore,
+    log: [...state.log],
+  };
+  const known = new Set([...f.ignore, ...state.log.map((e) => e.id)]);
+  let changed = upgrade;
   for (const id of events(a)) {
     if (known.has(id)) continue;
     known.add(id);
     const k = id[0],
       week = k === 's' || k === 'w';
-    const count = f.log.filter(
-      (e) => e.at >= +today && e.id.startsWith(k + ':'),
-    ).length;
-    if (!week && count >= (k === 't' ? 5 : 3)) {
-      f.ignore = [...f.ignore, id];
-      continue;
-    }
+    const base = k === 'c' ? 1 : 5;
     transaction(
       f,
-      k === 's'
-        ? 'Ba mục tiêu'
-        : k === 'w'
-          ? '80% kế hoạch'
-          : k === 't'
-            ? 'Task'
-            : 'Thói quen',
-      week ? 50 : 5,
-      week ? 25 : 5,
+      k === 'c'
+        ? 'Bước công việc'
+        : k === 's'
+          ? 'Ba mục tiêu'
+          : k === 'w'
+            ? '80% kế hoạch'
+            : k === 't'
+              ? 'Task'
+              : 'Thói quen',
+      week ? 50 : base,
+      week ? 25 : base,
       id,
       now,
     );
   }
-  for (const h of [...a.history].reverse()) {
+  const records = [...a.history].reverse();
+  if (live) records.push(live);
+  const pending = new Map(
+    f.log.filter((e) => e.liveMs !== undefined).map((e) => [e.id, e]),
+  );
+  for (const h of records) {
     const id = 'f:' + h.id;
     if (
-      known.has(id) ||
+      (known.has(id) && !pending.has(id)) ||
       h.type === 'Nghỉ ngơi' ||
       !h.actualSeconds ||
       h.end <= f.since ||
@@ -262,39 +291,40 @@ export function collect(state: Falcon, a: Activity, now: number) {
       continue;
     known.add(id);
     const merged = union([...f.ranges, ...valid]);
-    let xp = 0,
-      coins = 0,
-      added = 0;
-    const date = new Date(valid[0][0]);
-    date.setHours(0, 0, 0, 0);
-    while (+date < h.end) {
-      const left = +date,
-        right = date.setDate(date.getDate() + 1);
-      const old = duration(f.ranges, left, right),
-        current = duration(merged, left, right);
-      const before = focusPay(old),
-        after = focusPay(current);
-      xp += after.xp - before.xp;
-      coins += after.coins - before.coins;
-      added += current - old;
-    }
+    const added = duration(merged, 0, now) - duration(f.ranges, 0, now);
+    const previous = pending.get(id);
+    const cumulative = (previous?.liveMs ?? 0) + added;
+    const ms = f.minuteRemainder + added;
+    const { xp, coins } = focusPay(ms);
+    const welcome = cumulative >= 600000 && !known.has('welcome');
+    // Save only paid minutes while running. Closing the session commits its remaining seconds.
+    if (h === live && !coins && !welcome) continue;
     f.ranges = merged;
-    transaction(
-      f,
-      'Focus · ' + Math.floor(added / 60000) + ' phút',
-      coins,
-      xp,
-      id,
-      now,
-    );
-    if (added >= 600000 && !known.has('welcome')) {
+    f.minuteRemainder = ms % 60000;
+    const label = 'Focus · ' + Math.floor(cumulative / 60000) + ' phút';
+    if (previous) {
+      f.coins += coins;
+      f.xp += xp;
+      f.total += xp;
+      f.log[f.log.indexOf(previous)] = {
+        ...previous,
+        label,
+        coins: previous.coins + coins,
+        xp: previous.xp + xp,
+        liveMs: h === live ? cumulative : undefined,
+      };
+      pending.delete(id);
+      changed = true;
+    } else {
+      transaction(f, label, coins, xp, id, now);
+      if (h === live) f.log[0].liveMs = cumulative;
+    }
+    if (welcome) {
       transaction(f, 'Phiên đầu đủ 10 phút', 0, 25, 'welcome', now);
       known.add('welcome');
     }
   }
-  return f.log.length === state.log.length && f.ignore === state.ignore
-    ? state
-    : f;
+  return !changed && f.log.length === state.log.length ? state : f;
 }
 export function enable(f: Falcon, a: Activity) {
   f.since = Date.now();
@@ -317,20 +347,9 @@ export function buy(f: Falcon, i: number) {
   return true;
 }
 
-export function estimate(f: Falcon, seconds: number, now = new Date()) {
-  const from = new Date(now);
-  from.setHours(0, 0, 0, 0);
-  const to = new Date(from);
-  to.setDate(to.getDate() + 1);
-  const used = duration(f.ranges, +from, +now);
-  const ms = seconds * 1000;
-  const before = focusPay(used),
-    after = focusPay(used + Math.min(ms, +to - +now)),
-    tomorrow = focusPay(Math.max(0, ms - (+to - +now)));
+export function estimate(f: Falcon, seconds: number) {
+  const pay = focusPay((f.minuteRemainder ?? 0) + seconds * 1000);
   const extra =
     seconds >= 600 && !f.log.some((e) => e.id === 'welcome') ? 25 : 0;
-  return {
-    xp: after.xp - before.xp + tomorrow.xp + extra,
-    coins: after.coins - before.coins + tomorrow.coins,
-  };
+  return { ...pay, xp: pay.xp + extra };
 }

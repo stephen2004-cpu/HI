@@ -3,7 +3,13 @@ import { collect, stage, validFalcon, type Falcon } from './falcon';
 import { loadPlanner, weekStart, type Planner } from './planner';
 import { localDate, type Habit } from './habits';
 import type { Task } from './tasks';
-import type { RecordEntry } from './engine';
+import {
+  record,
+  remaining,
+  current,
+  type Run,
+  type RecordEntry,
+} from './engine';
 
 export function useFalcon(
   planner: Planner,
@@ -11,9 +17,32 @@ export function useFalcon(
   tasks: Task[],
   habits: Habit[],
   history: RecordEntry[],
-  running: boolean,
+  run: Run | null,
 ) {
+  const running = !!run;
   const game = planner.preferences.falcon;
+  const elapsed =
+    game &&
+    game.mode !== 'Tắt' &&
+    run?.measured &&
+    run.focusRunId &&
+    current(run).kind === 'study'
+      ? current(run).seconds * 1000 - remaining(run, Date.now())
+      : 0;
+  const paidMs =
+    run && elapsed > 0
+      ? (game?.log.find(
+          (e) =>
+            e.liveMs !== undefined &&
+            e.id ===
+              'f:' + run.focusRunId + ':' + run.index + ':' + run.started,
+        )?.liveMs ?? 0)
+      : 0;
+  const minute = Math.floor(
+    (elapsed - paidMs + (game?.minuteRemainder ?? 0)) / 60000,
+  );
+  const welcomeReady = elapsed >= 600000;
+
   const now = new Date(),
     today = localDate(now),
     week = localDate(weekStart(now, planner.preferences.weekStart));
@@ -43,7 +72,16 @@ export function useFalcon(
   }
   useEffect(() => {
     if (!game || game.mode === 'Tắt') return;
-    const next = collect(game, activity, Date.now());
+    const at = Date.now();
+    const live =
+      run && elapsed > 0
+        ? record(
+            run,
+            Math.min(at, run.status === 'paused' ? at : run.deadline),
+            'stopped',
+          )
+        : undefined;
+    const next = collect(game, activity, at, live);
     if (
       next !== game &&
       write(next) &&
@@ -59,7 +97,19 @@ export function useFalcon(
           ' xu',
       );
     }
-  }, [game, tasks, habits, history, today, week, groups]);
+  }, [
+    game,
+    tasks,
+    habits,
+    history,
+    today,
+    week,
+    groups,
+    minute,
+    welcomeReady,
+    run?.status,
+    run?.started,
+  ]);
   useEffect(() => {
     if (toast) {
       const timer = setTimeout(() => show(''), 1500);
