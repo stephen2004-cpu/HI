@@ -1,4 +1,25 @@
-import { useState, type CSSProperties } from 'react';
+import {
+  DndContext,
+  PointerSensor,
+  KeyboardSensor,
+  useSensor,
+  useSensors,
+  useDroppable,
+  rectIntersection,
+  closestCenter,
+} from '@dnd-kit/core';
+import {
+  SortableContext,
+  useSortable,
+  verticalListSortingStrategy,
+  sortableKeyboardCoordinates,
+} from '@dnd-kit/sortable';
+import { CSS } from '@dnd-kit/utilities';
+import type { ReactNode } from 'react';
+import { deadlineState, moveLeaf } from '../weekly';
+import StepMaterials from './StepMaterials';
+import { GripVertical, Paperclip } from 'lucide-react';
+import { useEffect, useState, type CSSProperties } from 'react';
 import {
   ChevronLeft,
   ChevronRight,
@@ -19,6 +40,55 @@ const initial: Branch[] = ['Học tập', 'Dự án', 'Chăm sóc mình'].map(
   (name, i) => ({ id: String(i), name, items: [] }),
 );
 type Editor = { group?: Branch; item?: Leaf; branch: boolean };
+function SortableLeaf({
+  item,
+  className,
+  children,
+}: {
+  item: Leaf;
+  className: string;
+  children: ReactNode;
+}) {
+  const {
+    attributes,
+    listeners,
+    setNodeRef,
+    setActivatorNodeRef,
+    transform,
+    transition,
+    isDragging,
+    isOver,
+  } = useSortable({ id: item.id });
+  return (
+    <div
+      ref={setNodeRef}
+      className={
+        className + (isDragging ? ' wm-dragging' : isOver ? ' wm-over' : '')
+      }
+      style={{ transform: CSS.Translate.toString(transform), transition }}
+    >
+      <button
+        type="button"
+        ref={setActivatorNodeRef}
+        {...attributes}
+        {...listeners}
+        className="wm-grip"
+        aria-label={'Di chuyển ' + item.name}
+      >
+        <GripVertical size={17} />
+      </button>
+      {children}
+    </div>
+  );
+}
+function BranchTarget({ id, children }: { id: string; children: ReactNode }) {
+  const { setNodeRef, isOver } = useDroppable({ id: 'branch:' + id });
+  return (
+    <div ref={setNodeRef} className={'wm-group' + (isOver ? ' wm-over' : '')}>
+      {children}
+    </div>
+  );
+}
 export default function Weekly({
   weeks,
   first,
@@ -28,6 +98,29 @@ export default function Weekly({
   first: number;
   save: (key: string, g: Branch[]) => boolean;
 }) {
+  const sensors = useSensors(
+    useSensor(PointerSensor, { activationConstraint: { distance: 5 } }),
+    useSensor(KeyboardSensor, {
+      coordinateGetter: sortableKeyboardCoordinates,
+    }),
+  );
+  const [deadline, setDeadline] = useState('');
+  const [, tick] = useState(0);
+  useEffect(() => {
+    let timer: number;
+    function refresh() {
+      clearTimeout(timer);
+      tick((t) => t + 1);
+      timer = window.setTimeout(refresh, 60000 - (Date.now() % 60000));
+    }
+    timer = window.setTimeout(refresh, 60000 - (Date.now() % 60000));
+    document.addEventListener('visibilitychange', refresh);
+    return () => {
+      clearTimeout(timer);
+      document.removeEventListener('visibilitychange', refresh);
+    };
+  }, []);
+  const now = Date.now();
   const [offset, move] = useState(0);
   const start = addDays(weekStart(new Date(), first), offset * 7);
   const key = dateInput(+start).slice(0, 10);
@@ -58,10 +151,21 @@ export default function Weekly({
     edit({ branch, group, item });
     type((branch ? group : item)?.name ?? '');
     setLight(item?.light ?? false);
+    setDeadline(item?.deadline === undefined ? '' : dateInput(item.deadline));
   }
+  const currentGroup = groups.find((g) => g.id === editor?.group?.id);
+  const currentItem = currentGroup?.items.find(
+    (t) => t.id === editor?.item?.id,
+  );
   function submit() {
     if (!editor || !name.trim()) return;
-    const { group: g, item: t, branch } = editor;
+    const { branch } = editor;
+    const g = currentGroup,
+      t = currentItem;
+    if ((editor.group && !g) || (editor.item && !t)) {
+      warn(true);
+      return;
+    }
     const title = name.trim();
     if (branch) {
       if (
@@ -74,9 +178,11 @@ export default function Weekly({
         edit(null);
     } else if (g) {
       const leaf = {
+        ...t,
         id: t?.id ?? crypto.randomUUID(),
         name: title,
         light,
+        deadline: deadline ? new Date(deadline).getTime() : undefined,
         star: t?.star,
         done: t?.done ?? false,
       };
@@ -94,8 +200,9 @@ export default function Weekly({
     }
   }
   function remove() {
-    const g = editor?.group,
-      t = editor?.item;
+    const g = currentGroup,
+      t = currentItem;
+    if (editor?.item && !t) return;
     if (
       !g ||
       !confirm(t ? 'Xóa việc này?' : 'Xóa nhánh và tất cả việc trong nhánh?')
@@ -189,105 +296,171 @@ export default function Weekly({
           </div>
           <Star fill="#ffcc58" color="#ab7122" />
         </div>
-        <div className="wm-tree" key={key}>
-          {groups.map((g, index) => (
-            <div
-              className="wm-arm"
-              key={g.id}
-              style={
-                { '--ink': palette[index % palette.length] } as CSSProperties
-              }
-            >
-              <div className="wm-group">
-                <button
-                  aria-expanded={!closed.includes(g.id)}
-                  aria-label={'Thu mở ' + g.name}
-                  onClick={() =>
-                    fold(
-                      closed.includes(g.id)
-                        ? closed.filter((id) => id !== g.id)
-                        : [...closed, g.id],
-                    )
-                  }
-                >
-                  <ChevronDown size={17} />
-                </button>
-                <button className="wm-name" onClick={() => open(true, g)}>
-                  {g.name}
-                </button>
-                <small>
-                  {g.items.filter((i) => i.done).length}/{g.items.length}
-                </small>
-                <button
-                  className="wm-plus"
-                  aria-label={'Thêm việc vào ' + g.name}
-                  onClick={() => open(false, g)}
-                >
-                  <Plus size={20} />
-                </button>
-              </div>
-              {!closed.includes(g.id) && (
-                <div className="wm-leaves">
-                  {g.items.map((t) => (
-                    <div
-                      key={t.id}
-                      className={
-                        'wm-leaf' +
-                        (t.done ? ' finished' : '') +
-                        (chosen?.id === t.id ? ' picked' : '')
-                      }
+        <DndContext
+          sensors={sensors}
+          collisionDetection={(args) =>
+            args.pointerCoordinates
+              ? rectIntersection(args)
+              : closestCenter(args)
+          }
+          onDragEnd={({ active, over }) => {
+            if (!over) return;
+            const next = moveLeaf(groups, String(active.id), String(over.id));
+            if (next !== groups && change(next))
+              fold(closed.filter((id) => 'branch:' + id !== over.id));
+          }}
+        >
+          <div className="wm-tree" key={key}>
+            {groups.map((g, index) => (
+              <div
+                className="wm-arm"
+                key={g.id}
+                style={
+                  { '--ink': palette[index % palette.length] } as CSSProperties
+                }
+              >
+                <BranchTarget id={g.id}>
+                  <button
+                    aria-expanded={!closed.includes(g.id)}
+                    aria-label={'Thu mở ' + g.name}
+                    onClick={() =>
+                      fold(
+                        closed.includes(g.id)
+                          ? closed.filter((id) => id !== g.id)
+                          : [...closed, g.id],
+                      )
+                    }
+                  >
+                    <ChevronDown size={17} />
+                  </button>
+                  <button className="wm-name" onClick={() => open(true, g)}>
+                    {g.name}
+                  </button>
+                  <small>
+                    {g.items.filter((i) => i.done).length}/{g.items.length}
+                  </small>
+                  <button
+                    className="wm-plus"
+                    aria-label={'Thêm việc vào ' + g.name}
+                    onClick={() => open(false, g)}
+                  >
+                    <Plus size={20} />
+                  </button>
+                </BranchTarget>
+                {!closed.includes(g.id) && (
+                  <div className="wm-leaves">
+                    <SortableContext
+                      items={g.items}
+                      strategy={verticalListSortingStrategy}
                     >
+                      {g.items.map((t) => (
+                        <SortableLeaf
+                          item={t}
+                          key={t.id}
+                          className={
+                            'wm-leaf due-' +
+                            deadlineState(t, now) +
+                            (t.done ? ' finished' : '') +
+                            (chosen?.id === t.id ? ' picked' : '')
+                          }
+                        >
+                          <button
+                            role="checkbox"
+                            aria-checked={t.done}
+                            aria-label={t.name}
+                            onClick={() =>
+                              patch(
+                                g,
+                                g.items.map((i) =>
+                                  i.id === t.id ? { ...t, done: !t.done } : i,
+                                ),
+                              )
+                            }
+                          >
+                            <span>{t.done && <Check size={15} />}</span>
+                          </button>
+                          <button
+                            className="wm-name"
+                            onClick={() => open(false, g, t)}
+                          >
+                            <span className="wm-task-title">
+                              {t.name}
+                              {t.deadline !== undefined && (
+                                <time
+                                  dateTime={new Date(t.deadline).toISOString()}
+                                >
+                                  {t.done
+                                    ? 'Đã xong'
+                                    : (
+                                        {
+                                          late: 'Quá hạn',
+                                          urgent: 'Sắp hết hạn',
+                                          soon: 'Còn ≤ 7 ngày',
+                                          safe: 'Hạn',
+                                        } as Record<string, string>
+                                      )[deadlineState(t, now)]}{' '}
+                                  ·{' '}
+                                  {new Date(t.deadline).toLocaleDateString(
+                                    'vi-VN',
+                                    {
+                                      day: '2-digit',
+                                      month: '2-digit',
+                                      year: 'numeric',
+                                    },
+                                  )}{' '}
+                                  · {dateInput(t.deadline).slice(11)}
+                                </time>
+                              )}
+                            </span>
+                            {!!t.documents?.length && (
+                              <Paperclip
+                                size={14}
+                                aria-label={
+                                  t.documents.length + ' mục đính kèm'
+                                }
+                              />
+                            )}
+                          </button>
+                          <button
+                            aria-label={'Mục tiêu chính · ' + t.name}
+                            aria-pressed={!!t.star}
+                            disabled={
+                              !t.star && all.filter((i) => i.star).length >= 3
+                            }
+                            onClick={() =>
+                              patch(
+                                g,
+                                g.items.map((i) =>
+                                  i.id === t.id ? { ...i, star: !i.star } : i,
+                                ),
+                              )
+                            }
+                          >
+                            <Star
+                              size={16}
+                              fill={t.star ? '#ffcb66' : 'none'}
+                            />
+                          </button>
+                          {t.light && (
+                            <Sprout size={16} aria-label="Việc nhẹ" />
+                          )}
+                        </SortableLeaf>
+                      ))}
+                    </SortableContext>
+                    {!g.items.length && (
                       <button
-                        role="checkbox"
-                        aria-checked={t.done}
-                        aria-label={t.name}
-                        onClick={() =>
-                          patch(
-                            g,
-                            g.items.map((i) =>
-                              i.id === t.id ? { ...t, done: !t.done } : i,
-                            ),
-                          )
-                        }
+                        className="wm-empty"
+                        onClick={() => open(false, g)}
                       >
-                        <span>{t.done && <Check size={15} />}</span>
+                        + Thêm việc
                       </button>
-                      <button
-                        className="wm-name"
-                        onClick={() => open(false, g, t)}
-                      >
-                        {t.name}
-                      </button>
-                      <button
-                        aria-label={'Mục tiêu chính · ' + t.name}
-                        aria-pressed={!!t.star}
-                        disabled={
-                          !t.star && all.filter((i) => i.star).length >= 3
-                        }
-                        onClick={() =>
-                          patch(
-                            g,
-                            g.items.map((i) =>
-                              i.id === t.id ? { ...i, star: !i.star } : i,
-                            ),
-                          )
-                        }
-                      >
-                        <Star size={16} fill={t.star ? '#ffcb66' : 'none'} />
-                      </button>
-                      {t.light && <Sprout size={16} aria-label="Việc nhẹ" />}
-                    </div>
-                  ))}
-                  {!g.items.length && (
-                    <button className="wm-empty" onClick={() => open(false, g)}>
-                      + Thêm việc
-                    </button>
-                  )}
-                </div>
-              )}
-            </div>
-          ))}
-        </div>
+                    )}
+                  </div>
+                )}
+              </div>
+            ))}
+          </div>
+        </DndContext>
         <button className="wm-new" onClick={() => open(true)}>
           <Plus size={17} />
           Thêm nhánh
@@ -318,7 +491,8 @@ export default function Weekly({
         </button>
       </div>
       <p className="wm-help">
-        Bấm vào tên để sửa hoặc xóa. Bấm vào khoảng ngày để về tuần này.
+        Kéo ⋮⋮ để sắp xếp hoặc thả lên tên nhánh để chuyển việc. Bấm tên việc để
+        sửa và lưu tài liệu. Bấm vào khoảng ngày để về tuần này.
       </p>
       {editor && (
         <dialog
@@ -353,7 +527,7 @@ export default function Weekly({
               </button>
             </header>
             <input
-              ref={(el) => el?.focus()}
+              autoFocus
               aria-label="Tên"
               value={name}
               maxLength={140}
@@ -363,6 +537,26 @@ export default function Weekly({
               }
               required
             />
+            {!editor.branch && (
+              <div className="wm-due-edit">
+                <label>
+                  Hạn chót (tùy chọn)
+                  <input
+                    type="datetime-local"
+                    aria-label="Hạn chót"
+                    value={deadline}
+                    min="0001-01-01T00:00"
+                    max="9999-12-31T23:59"
+                    onChange={(e) => setDeadline(e.target.value)}
+                  />
+                </label>
+                {deadline && (
+                  <button type="button" onClick={() => setDeadline('')}>
+                    Bỏ hạn
+                  </button>
+                )}
+              </div>
+            )}
             {!editor.branch && (
               <label>
                 <input
@@ -390,6 +584,26 @@ export default function Weekly({
               </button>
             </footer>
           </form>
+          {currentItem && currentGroup && (
+            <section className="wm-materials">
+              <StepMaterials
+                inline
+                savedTask
+                key={currentItem.id}
+                documents={currentItem.documents ?? []}
+                update={(transform) =>
+                  patch(
+                    currentGroup,
+                    currentGroup.items.map((t) =>
+                      t.id === currentItem.id
+                        ? { ...t, documents: transform(t.documents ?? []) }
+                        : t,
+                    ),
+                  )
+                }
+              />
+            </section>
+          )}
         </dialog>
       )}
     </section>

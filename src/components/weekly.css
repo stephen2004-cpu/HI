@@ -201,7 +201,7 @@
 .wm-leaf.picked {
   box-shadow: 0 0 0 2px var(--ink);
 }
-.wm-leaf span {
+.wm-leaf [role='checkbox'] span {
   display: grid;
   place-items: center;
   width: 21px;
@@ -209,7 +209,7 @@
   border: 2px solid;
   border-radius: 7px;
 }
-.wm-leaf.finished span {
+.wm-leaf.finished [role='checkbox'] span {
   background: var(--ink);
   color: #202027;
   animation: wm-pop 0.28s;
@@ -353,4 +353,139 @@
     animation: none !important;
     transition: none !important;
   }
+}
+.wm button.wm-grip {
+  touch-action: none;
+  cursor: grab;
+  color: #bbb7af;
+  min-width: 26px;
+  padding: 2px;
+}
+.wm .wm-dragging {
+  z-index: 20;
+  box-shadow: 0 6px 24px #0009;
+  cursor: grabbing;
+}
+.wm .wm-over {
+  outline: 2px dashed var(--ink);
+  outline-offset: 3px;
+}
+.wm-leaf .wm-name svg {
+  flex-shrink: 0;
+  color: var(--ink);
+}
+.wm-modal:has(.wm-materials) {
+  width: min(620px, 94vw);
+  max-height: 90dvh;
+  overflow-y: auto;
+}
+.wm-materials {
+  margin-top: 16px;
+  border-top: 1px solid #ffffff20;
+}
+.wm-materials summary[hidden] {
+  display: none;
+}
+.wm-materials .document-editor label {
+  display: grid;
+  gap: 6px;
+  font-size: 14px;
+  margin: 12px 0;
+  min-width: 0;
+}
+.wm-materials .material-tabs {
+  gap: 4px;
+}
+.wm-materials .material-tabs button {
+  font-size: 13px;
+}
+.wm-materials .document-actions .button {
+  background: #ffffff0c;
+}
+.wm-materials .document-actions .primary {
+  background: #ffcf77;
+  color: #241809;
+}
+.wm-materials .document-editor input {
+  min-width: 0;
+  padding: 10px;
+}
+.wm-materials .document-editor textarea {
+  font-size: 16px;
+}
+.wm-materials .step-materials-content {
+  font-size: 14px;
+}
+@media (max-width: 520px) {
+  .wm .wm-leaf {
+    padding: 4px;
+  }
+  .wm .wm-leaf button:not(.wm-name) {
+    min-width: 26px;
+    padding: 2px;
+  }
+  .wm .wm-leaf .wm-name {
+    font-size: 13px;
+    flex-wrap: wrap;
+    gap: 2px;
+  }
+  .wm-modal:has(.wm-materials) {
+    padding: 14px;
+  }
+  .wm-materials .material-tabs button {
+    font-size: 12px;
+    padding: 3px;
+  }
+}
+
+.wm-due-edit {
+  display: flex;
+  align-items: end;
+  gap: 6px;
+}
+.wm-modal .wm-due-edit label {
+  display: grid;
+  flex: 1;
+  min-width: 0;
+  font-size: 14px;
+}
+.wm .wm-due-edit input {
+  min-width: 0;
+  max-width: 100%;
+  color-scheme: dark;
+  font-size: 15px;
+  padding: 10px;
+}
+.wm-task-title {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.wm-task-title time {
+  display: block;
+  font-size: 12px;
+  line-height: 1.5;
+  font-weight: 500;
+  margin-top: 4px;
+  color: var(--due, #cecbc9);
+}
+.wm-leaf.due-safe {
+  --due: #84e5ba;
+  --tint: #19372e;
+}
+.wm-leaf.due-soon {
+  --due: #ffdb72;
+  --tint: #40351c;
+}
+.wm-leaf.due-urgent {
+  --due: #ffb3af;
+  --tint: #562d33;
+}
+.wm-leaf.due-late {
+  --due: #ffd3da;
+  --tint: #721e36;
+}
+.wm-leaf:has(time):not(.finished) {
+  background: var(--tint);
+  border-color: color-mix(in srgb, var(--due) 42%, transparent);
+  border-left: 4px solid var(--due);
 }

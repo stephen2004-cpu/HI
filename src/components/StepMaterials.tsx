@@ -27,11 +27,13 @@ export default function StepMaterials({
   update,
   savedTask,
   draftOnly = false,
+  inline = false,
 }: {
   documents: StepDocument[];
   update: (transform: (docs: StepDocument[]) => StepDocument[]) => boolean;
   savedTask: boolean;
   draftOnly?: boolean;
+  inline?: boolean;
 }) {
   const [editing, setEditing] = useState<string | null>(null),
     [name, setName] = useState(''),
@@ -111,7 +113,7 @@ export default function StepMaterials({
       setNotice(
         latest.current.draftOnly
           ? 'Đã cập nhật bản nháp tài liệu. Lưu thay đổi của Task để áp dụng.'
-          : 'Đã lưu tài liệu vào Task. Dữ liệu tài khoản sẽ được đồng bộ theo trạng thái trên trang.',
+          : 'Đã lưu tài liệu. Dữ liệu tài khoản sẽ được đồng bộ theo trạng thái trên trang.',
       );
     } catch (e) {
       if (uploaded) {
@@ -147,7 +149,9 @@ export default function StepMaterials({
         setError(e instanceof Error ? e.message : 'Không mở được file.');
     }
   };
-  const [section, select] = useState<'notes' | 'links' | 'files'>('links');
+  const [section, select] = useState<'notes' | 'links' | 'files'>(
+    inline ? 'notes' : 'links',
+  );
   const panel = useRef<HTMLDetailsElement>(null);
   const [expanded, setExpanded] = useState(false);
   const notes = documents.filter((d) => d.note !== undefined);
@@ -157,21 +161,24 @@ export default function StepMaterials({
   const preferred = links.length || !files.length ? 'links' : 'files';
   return (
     <>
-      <button
-        type="button"
-        className="step-note-toggle"
-        aria-label={`Ghi chú (${notes.length})`}
-        aria-expanded={expanded && section === 'notes'}
-        onClick={() => {
-          if (panel.current)
-            panel.current.open = !(panel.current.open && section === 'notes');
-          select('notes');
-        }}
-      >
-        <StickyNote size={16} />
-        {notes.length || null}
-      </button>
+      {!inline && (
+        <button
+          type="button"
+          className="step-note-toggle"
+          aria-label={`Ghi chú (${notes.length})`}
+          aria-expanded={expanded && section === 'notes'}
+          onClick={() => {
+            if (panel.current)
+              panel.current.open = !(panel.current.open && section === 'notes');
+            select('notes');
+          }}
+        >
+          <StickyNote size={16} />
+          {notes.length || null}
+        </button>
+      )}
       <details
+        open={inline || undefined}
         ref={panel}
         onToggle={(e) => setExpanded(e.currentTarget.open)}
         className="step-materials"
@@ -181,6 +188,7 @@ export default function StepMaterials({
         }}
       >
         <summary
+          hidden={inline}
           aria-label={`Tài liệu (${resources.length})`}
           title="Tài liệu"
           onClick={(e) => {
