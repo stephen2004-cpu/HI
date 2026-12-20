@@ -100,6 +100,7 @@ export function parseSaved(value: unknown): Saved | null {
       delete s.focusSelection;
     if (r) {
       if (typeof r.taskId !== 'string') delete r.taskId;
+      if (!Number.isFinite(r.resumed)) delete r.resumed;
       if (r.measured !== true) delete r.measured;
     }
     x.snapshot.history.forEach((h) => {
@@ -120,6 +121,16 @@ export function parseSaved(value: unknown): Saved | null {
         )
           delete entry[key];
       }
+      if (
+        !Array.isArray(entry.activeSpans) ||
+        !entry.activeSpans.every(
+          (span) =>
+            Array.isArray(span) &&
+            span.length === 2 &&
+            span.every(Number.isFinite),
+        )
+      )
+        delete entry.activeSpans;
       if (typeof entry.blockId !== 'string') delete entry.blockId;
       if (typeof entry.focusRunId !== 'string') delete entry.focusRunId;
     }

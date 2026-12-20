@@ -1,4 +1,10 @@
-export type Leaf = { id: string; name: string; done: boolean; light: boolean };
+export type Leaf = {
+  id: string;
+  name: string;
+  done: boolean;
+  light: boolean;
+  star?: boolean;
+};
 export type Branch = { id: string; name: string; items: Leaf[] };
 export type Weeks = Record<string, Branch[]>;
 export function validWeeks(value: unknown): value is Weeks {
@@ -19,6 +25,7 @@ export function validWeeks(value: unknown): value is Weeks {
           g.items.every(
             (t) =>
               named(t) &&
+              (t.star === undefined || typeof t.star === 'boolean') &&
               typeof t.done === 'boolean' &&
               typeof t.light === 'boolean',
           ),

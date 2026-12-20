@@ -77,6 +77,7 @@ export default function Weekly({
         id: t?.id ?? crypto.randomUUID(),
         name: title,
         light,
+        star: t?.star,
         done: t?.done ?? false,
       };
       if (
@@ -256,6 +257,23 @@ export default function Weekly({
                         onClick={() => open(false, g, t)}
                       >
                         {t.name}
+                      </button>
+                      <button
+                        aria-label={'Mục tiêu chính · ' + t.name}
+                        aria-pressed={!!t.star}
+                        disabled={
+                          !t.star && all.filter((i) => i.star).length >= 3
+                        }
+                        onClick={() =>
+                          patch(
+                            g,
+                            g.items.map((i) =>
+                              i.id === t.id ? { ...i, star: !i.star } : i,
+                            ),
+                          )
+                        }
+                      >
+                        <Star size={16} fill={t.star ? '#ffcb66' : 'none'} />
                       </button>
                       {t.light && <Sprout size={16} aria-label="Việc nhẹ" />}
                     </div>

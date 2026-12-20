@@ -1,3 +1,5 @@
+import {useFalcon} from './useFalcon'
+import {enable, modes,estimate} from './falcon'
 import Celebration, { RewardContext, type Reward } from './components/Celebration';
 import {
   focusSelection,
@@ -107,6 +109,7 @@ import { createFlashHabit, scheduleFlashReview } from './flashcardIntegrations';
 const SpeakLab = lazy(() => import('./components/SpeakLab'));
 const Flashcards = lazy(() => import('./components/Flashcards'));
 const LuckyWheel = lazy(() => import('./components/LuckyWheel'));
+const FalconIsland = lazy(()=>import('./components/FalconIsland'))
 const Weekly = lazy(() => import('./components/Weekly'));
 const LifeMap = lazy(() => import('./components/LifeMap'));
 const presets = [15, 30, 60, 120, 300, 600, 900, 1500, 1800, 2700];
@@ -117,6 +120,7 @@ export default function App() {
     'Tuần của mình',
     'Thói quen',
     'Focus',
+    'LBD Falcon',
     'Life Map',
     'Speak Lab',
     'Flashcard',
@@ -433,6 +437,7 @@ export default function App() {
     } else focusTask(id);
   };
   const [data, setData] = useState<Saved>(load);
+  const falcon = useFalcon(planner,updatePlanner,taskState.tasks,habitState.habits,data.snapshot.history,!!data.snapshot.run)
   const dataRef = useRef(data);
   dataRef.current = data;
   const [mode, setMode] = useState<Mode>(
@@ -472,6 +477,8 @@ export default function App() {
   const lastSaved = useRef('');
   const run = data.snapshot.run;
   const s = data.settings;
+  const expectedFalcon = !run && screen==='Focus' && mode==='timer' && falcon.game && ['Nhẹ nhàng','Đầy đủ'].includes(falcon.game.mode)
+    ? estimate(falcon.game,s.hours*3600+s.minutes*60+s.seconds) : null;
   const linkedBlock = planner.blocks.find(
     (b) => b.id === (run?.blockId || selectedBlock),
   );
@@ -690,9 +697,9 @@ export default function App() {
         setData(next);
         const finished = result.completed[result.completed.length - 1];
         const nextRun = result.snapshot.run;
-        if (d.snapshot.run?.mode === 'study') {
+        if (!nextRun && d.snapshot.run?.mode === 'study') {
           const total = d.snapshot.run.sessions.length;
-          setReward({id:result.snapshot.history[0].id,step:nextRun?.index || total,total});
+          setReward({id:result.snapshot.history[0].id,step:total,total});
         }
         const message = nextRun
           ? `Đã hoàn thành ${finished.name}. Tiếp theo: ${current(nextRun).name}.`
@@ -827,8 +834,8 @@ export default function App() {
       ...d.snapshot,
       run:
         r.status === 'running'
-          ? { ...r, status: 'paused', remaining: remaining(r, time) }
-          : { ...r, status: 'running', deadline: time + r.remaining },
+          ? { ...r, activeSpans:[...(r.activeSpans??[]),[r.resumed??r.started,time]],status: 'paused', remaining: remaining(r, time) }
+          : { ...r, resumed:time,status: 'running', deadline: time + r.remaining },
     });
     if (r.status === 'paused') void unlockAudio();
   };
@@ -859,7 +866,7 @@ export default function App() {
         ...r,
         remaining: current(r).seconds * 1000,
         deadline: time + current(r).seconds * 1000,
-        started: time,
+        started: time,activeSpans:undefined,resumed:undefined,
         measured: true,
         focusRunId: uid(),
         status: 'running',
@@ -881,7 +888,7 @@ export default function App() {
         index,
         remaining: ms,
         deadline: time + ms,
-        started: time,
+        started: time,activeSpans:undefined,resumed:undefined,
         measured: true,
       };
     }
@@ -946,13 +953,13 @@ export default function App() {
   );
   const navigation = (
     <nav className="app-nav" aria-label="Điều hướng chính">
-      {screens.map((item) => (
+      {screens.filter(item=>item!=='LBD Falcon'||falcon.game?.mode!=='Tắt').map((item) => (
         <button
           key={item}
           aria-current={screen === item ? 'page' : undefined}
           onClick={() => navigate(item)}
         >
-          {item}
+          {item}{item==='LBD Falcon'&&falcon.pending&&<span aria-hidden="true" style={{color:"#ffc965"}}> •</span>}
         </button>
       ))}
     </nav>
@@ -1030,6 +1037,15 @@ export default function App() {
             khóa ghi kết quả.
           </p>
         )}
+        {falcon.error&&<p role="alert">Chưa lưu được Falcon. Hãy tải lại trang để kiểm tra dữ liệu mới nhất.</p>}
+        {falcon.toast&&<div role="status" style={{position:'fixed',bottom:24,right:22,zIndex:90,background:'#24211c',color:'#ffd37b',padding:'10px 16px',borderRadius:18,pointerEvents:'none'}}>{falcon.toast}</div>}
+        {screen==='LBD Falcon'&&<Suspense fallback={<p>Đang mở đảo…</p>}><FalconIsland {...falcon} focus={()=>navigate('Focus')} settings={()=>navigate('Cài đặt')}/></Suspense>}
+        {screen==='Cài đặt'&&falcon.game&&<label className="workspace-card">LBD Falcon · Hiệu ứng <select value={falcon.game.mode} onChange={e=>{
+          const f=structuredClone(falcon.game!)
+          if(f.mode==='Tắt') enable(f,falcon.activity)
+          f.mode=modes[e.target.selectedIndex]
+          falcon.write(f)
+        }}>{modes.map(m=><option key={m}>{m}</option>)}</select></label>}
         {plannerError && <p role="alert">{plannerError}</p>}
         {taskState.error && screen !== 'Task' && (
           <p role="alert">
@@ -1418,6 +1434,7 @@ export default function App() {
                         <small>GIÂY</small>
                       </div>
                     </div>
+                    {expectedFalcon&&expectedFalcon.xp>0&&<small style={{color:'#f1c67b'}}>Dự kiến +{expectedFalcon.xp} EXP · +{expectedFalcon.coins} xu</small>}
                     <div className="clock-units">
                       <span>GIỜ</span>
                       <span>PHÚT</span>

@@ -1,0 +1,389 @@
+.fa {
+  max-width: 1100px;
+  margin: 12px auto 40px;
+  color: #fff4d9;
+  overflow-wrap: anywhere;
+  --edge: 1px solid #ffffff1a;
+  --gold: #ffcf74;
+}
+.fa header,
+.fa nav,
+.fa-row,
+.fa button,
+.fa header strong,
+.fa header span,
+.fa-info,
+.fa-log,
+.fa-shop-preview {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.fa header {
+  padding: 10px 0 18px;
+  color: var(--gold);
+}
+.fa header strong {
+  margin-right: auto;
+  letter-spacing: 2px;
+}
+.fa header span {
+  font-weight: bold;
+  background: #352b1c;
+  padding: 9px 14px;
+  border-radius: 24px;
+}
+.fa nav,
+.fa-row {
+  justify-content: center;
+  flex-wrap: wrap;
+}
+.fa nav {
+  margin-bottom: 16px;
+}
+.fa button,
+.fa input {
+  font: inherit;
+  font-size: 14px;
+  border-radius: 14px;
+  color: inherit;
+  background: #ffffff09;
+  border: var(--edge);
+  padding: 11px 16px;
+  min-height: 42px;
+  justify-content: center;
+  max-width: 100%;
+}
+.fa button {
+  cursor: pointer;
+  transition: background 0.2s;
+}
+.fa button:hover,
+.fa button[aria-pressed='true'] {
+  color: var(--gold);
+  border-color: #ffcf7470;
+  background: #44331b;
+}
+.fa button:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+.fa button.fa-gold {
+  background: linear-gradient(#ffe49f, #efb94f);
+  color: #2d2012;
+  font-weight: 700;
+}
+.fa .fa-card,
+.fa article,
+.fa-event {
+  background: linear-gradient(120deg, #23252c, #18191f);
+  border: var(--edge);
+  border-radius: 26px;
+  overflow: hidden;
+}
+.fa h2,
+.fa h3 {
+  margin: 6px 0;
+}
+.fa p {
+  margin: 6px 0 12px;
+  font-size: 14px;
+  color: #cdc8bc;
+  line-height: 1.55;
+}
+.fa small {
+  color: var(--gold);
+  font-weight: 600;
+}
+.fa form,
+.fa article,
+.fa-event {
+  padding: 24px;
+  margin: 0 auto 12px;
+}
+.fa form,
+.fa-event,
+.fa-grid {
+  text-align: center;
+}
+.fa-row {
+  margin: 10px 0;
+}
+.fa .fa-scene {
+  height: clamp(320px, 34vw, 490px);
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  background: #51404c;
+}
+.fa-scene:before,
+.fa-scene:after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  background: url(/falcon-island.webp) center 78% / cover;
+}
+.fa-scene:after {
+  background: linear-gradient(0deg, #191b24bb, transparent 25%);
+}
+.fa-night:before {
+  filter: brightness(0.68) hue-rotate(328deg) saturate(0.82);
+}
+.fa-night:after {
+  background: linear-gradient(#17144888, transparent 74%, #131233bb);
+}
+.fa-pink:before {
+  filter: hue-rotate(308deg);
+}
+.fa-cloud:after {
+  background:
+    radial-gradient(ellipse at bottom, #f5eeff 1%, transparent 46%),
+    linear-gradient(#acccff55, transparent);
+}
+.fa-world {
+  position: absolute;
+  bottom: 18%;
+  left: 50%;
+  transform: translateX(-50%);
+  width: min(90%, 440px);
+  display: flex;
+  justify-content: center;
+  align-items: end;
+}
+.fa-bird {
+  width: 60px;
+  overflow: visible;
+  filter: drop-shadow(0 4px 3px #28112244);
+}
+.fa-world > .fa-bird {
+  width: 46%;
+  margin: 0 -3% 5%;
+  position: relative;
+}
+.fa-world > .f-level-0 {
+  width: 35%;
+}
+.fa-world > .f-level-1 {
+  width: 30%;
+}
+.fa-world > .f-level-2 {
+  width: 37%;
+}
+.fa-world > .f-level-3 {
+  width: 41%;
+  animation: fa-fly 4s ease-in-out infinite;
+}
+.fa-nest {
+  position: absolute;
+  width: 86%;
+  bottom: -8%;
+  pointer-events: none;
+}
+.fa-young {
+  position: absolute;
+  bottom: 19%;
+  display: flex;
+}
+.fa-young .fa-bird {
+  width: clamp(50px, 8vw, 86px);
+}
+.fa-info,
+.fa-log {
+  justify-content: space-between;
+  flex-wrap: wrap;
+  padding: 22px;
+  gap: 18px;
+}
+.fa-info > div:nth-child(2) {
+  flex: 1;
+  min-width: 185px;
+}
+.fa-info p {
+  margin-bottom: 0;
+}
+.fa progress {
+  width: 100%;
+  accent-color: #ffce6c;
+  height: 15px;
+}
+.fa .fa-event {
+  margin: 12px;
+}
+.fa-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(210px, 100%), 1fr));
+  gap: 12px;
+}
+.fa-grid article {
+  margin: 0;
+  padding: 18px 10px;
+}
+.fa-icon {
+  font-size: 38px;
+  margin-bottom: 14px;
+}
+.fa-shop-preview {
+  padding: 18px;
+}
+.fa-shop-preview .fa-bird {
+  width: 108px;
+  flex-shrink: 0;
+}
+.fa-log {
+  padding: 14px 0;
+  border-bottom: var(--edge);
+}
+.fa-log p {
+  margin: 2px 0;
+  font-size: 12px;
+}
+.fa-bubble,
+.fa-milestone {
+  position: absolute;
+  left: 50%;
+  transform: translateX(-50%);
+  top: 10%;
+  background: #231b2ee6;
+  color: #ffeab2;
+  border-radius: 30px;
+  padding: 12px 18px;
+  text-align: center;
+  animation: fa-enter 0.42s ease-out;
+}
+.fa-bubble {
+  top: 22%;
+}
+.fa-eye {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: fa-blink 4s infinite;
+}
+.fa-egg {
+  transform-origin: 90px 170px;
+  animation: fa-sway 4s infinite;
+}
+.fa-wing {
+  transform-origin: 49px 84px;
+  animation: fa-flap 0.6s alternate infinite;
+}
+.fa-world:has(+ .fa-bubble) .fa-bird {
+  animation: fa-fly 0.8s ease-in-out;
+}
+.fa[data-mode='Đầy đủ'] .fa-world > .f-level-4 {
+  animation: fa-fly 5s ease-in-out infinite;
+}
+@keyframes fa-enter {
+  from {
+    opacity: 0;
+    top: 0;
+  }
+}
+@keyframes fa-blink {
+  0%,
+  45%,
+  50%,
+  100% {
+    transform: scaleY(1);
+  }
+  47% {
+    transform: scaleY(0.06);
+  }
+}
+@keyframes fa-fly {
+  50% {
+    transform: translateY(-22px);
+  }
+}
+@keyframes fa-flap {
+  to {
+    transform: rotate(58deg);
+  }
+}
+@keyframes fa-sway {
+  0%,
+  75%,
+  100% {
+    transform: rotate(0);
+  }
+  82% {
+    transform: rotate(-5deg);
+  }
+  90% {
+    transform: rotate(5deg);
+  }
+}
+@media (max-width: 650px) {
+  .fa header strong {
+    letter-spacing: 0;
+    font-size: 13px;
+  }
+  .fa header,
+  .fa header span,
+  .fa header strong,
+  .fa nav {
+    gap: 5px;
+  }
+  .fa button,
+  .fa header span {
+    padding: 9px;
+    font-size: 13px;
+  }
+  .fa nav button {
+    flex: 1;
+    flex-direction: column;
+    gap: 5px;
+    padding: 8px 2px;
+    font-size: 11px;
+  }
+  .fa .fa-info {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 6px;
+  }
+  .fa form,
+  .fa article {
+    padding: 15px;
+  }
+  .fa-world {
+    bottom: 22%;
+  }
+  .fa-scene:before {
+    background-position: 60% center;
+  }
+  .fa-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .fa-grid article {
+    padding: 12px 5px;
+    font-size: 13px;
+  }
+  .fa-shop-preview .fa-bird {
+    width: 70px;
+  }
+}
+.fa[data-mode='Yên tĩnh'] * {
+  animation: none !important;
+}
+@media (prefers-reduced-motion: reduce) {
+  .fa * {
+    animation: none !important;
+  }
+}
+.fa-scene:has(.fa-milestone) .fa-world > .fa-bird {
+  animation: fa-arrive 1.3s ease-in-out;
+}
+@keyframes fa-arrive {
+  0% {
+    opacity: 0.4;
+    transform: translateY(20px) scale(0.8);
+  }
+  60% {
+    transform: translateY(-14px) scale(1.04);
+  }
+}
+.fa details summary {
+  cursor: pointer;
+  color: var(--gold);
+  padding: 12px 0;
+}

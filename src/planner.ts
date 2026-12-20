@@ -1,3 +1,4 @@
+import { validFalcon, type Falcon } from './falcon';
 import { validWeeks, type Weeks } from './weekly';
 import * as workspaceStorage from './workspaceStorage';
 import type { Task } from './tasks';
@@ -27,6 +28,7 @@ export type Preferences = {
   blockMinutes: number;
   flashcards?: FlashLibrary;
   lifeMap?: LifeMapLibrary;
+  falcon?: Falcon;
   weeks?: Weeks;
   luckyWheels?: WheelLibrary;
 };
@@ -80,6 +82,8 @@ export function loadPlanner(): { data: Planner; error: boolean } {
       x.preferences.blockMinutes > 1440 ||
       (x.preferences.flashcards !== undefined &&
         !validFlashcards(x.preferences.flashcards)) ||
+      (x.preferences.falcon !== undefined &&
+        !validFalcon(x.preferences.falcon)) ||
       (x.preferences.weeks !== undefined && !validWeeks(x.preferences.weeks)) ||
       (x.preferences.luckyWheels !== undefined &&
         !validWheelLibrary(x.preferences.luckyWheels))

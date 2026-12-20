@@ -8,6 +8,7 @@ export type Session = {
   sound: Sound;
 };
 export type RecordEntry = {
+  activeSpans?: [number, number][];
   blockId?: string;
   focusRunId?: string;
   plannedFocusSeconds?: number;
@@ -26,6 +27,8 @@ export type RecordEntry = {
   status: 'completed' | 'stopped';
 };
 export type Run = {
+  activeSpans?: [number, number][];
+  resumed?: number;
   blockId?: string;
   focusRunId?: string;
   plannedFocusSeconds?: number;
@@ -71,6 +74,11 @@ export function record(
 ): RecordEntry {
   const s = current(r);
   return {
+    activeSpans: r.activeSpans
+      ? r.status === 'paused'
+        ? r.activeSpans
+        : [...r.activeSpans, [r.resumed ?? r.started, end]]
+      : undefined,
     id: r.focusRunId ? `${r.focusRunId}:${r.index}:${r.started}` : uid(),
     taskId: r.taskId,
     blockId: r.blockId,
@@ -153,6 +161,8 @@ export function advance(
       break;
     }
     r.index = (r.index + 1) % r.sessions.length;
+    delete r.activeSpans;
+    delete r.resumed;
     r.started = end;
     r.remaining = current(r).seconds * 1000;
     r.deadline = end + r.remaining;
