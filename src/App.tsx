@@ -107,12 +107,14 @@ import { createFlashHabit, scheduleFlashReview } from './flashcardIntegrations';
 const SpeakLab = lazy(() => import('./components/SpeakLab'));
 const Flashcards = lazy(() => import('./components/Flashcards'));
 const LuckyWheel = lazy(() => import('./components/LuckyWheel'));
+const Weekly = lazy(() => import('./components/Weekly'));
 const LifeMap = lazy(() => import('./components/LifeMap'));
 const presets = [15, 30, 60, 120, 300, 600, 900, 1500, 1800, 2700];
 export default function App() {
   const screens = [
     'Lịch',
     'Task',
+    'Tuần của mình',
     'Thói quen',
     'Focus',
     'Life Map',
@@ -1069,6 +1071,31 @@ export default function App() {
               />
             )}
           </ModalMotion>
+        )}
+        {screen === 'Tuần của mình' && (
+          <Suspense fallback={<p>Đang mở sơ đồ…</p>}>
+            <Weekly
+              weeks={planner.preferences.weeks ?? {}}
+              first={planner.preferences.weekStart}
+              save={(key, groups) => {
+                const latest = loadPlanner();
+                if (
+                  latest.error ||
+                  JSON.stringify(latest.data.preferences.weeks?.[key]) !==
+                    JSON.stringify(planner.preferences.weeks?.[key])
+                )
+                  return false;
+                const preferences = latest.data.preferences;
+                return updatePlanner({
+                  ...latest.data,
+                  preferences: {
+                    ...preferences,
+                    weeks: { ...preferences.weeks, [key]: groups },
+                  },
+                });
+              }}
+            />
+          </Suspense>
         )}
         {screen === 'Task' && (
           <TaskBoard

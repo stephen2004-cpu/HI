@@ -1,3 +1,4 @@
+import { validWeeks } from './weekly';
 import { initial, parseSaved, type Saved } from './storage';
 import { validTask, type Task } from './tasks';
 import { defaultPlanner, validBlock, type Planner } from './planner';
@@ -45,6 +46,8 @@ export function validWorkspace(x: unknown): x is Workspace {
         validFlashcards(w.planner.preferences.flashcards)) &&
       (w.planner.preferences.lifeMap === undefined ||
         validLifeMapLibrary(w.planner.preferences.lifeMap)) &&
+      (w.planner.preferences.weeks === undefined ||
+        validWeeks(w.planner.preferences.weeks)) &&
       (w.planner.preferences.luckyWheels === undefined ||
         validWheelLibrary(w.planner.preferences.luckyWheels)) &&
       w.habits.version === 1 &&

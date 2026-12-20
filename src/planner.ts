@@ -1,3 +1,4 @@
+import { validWeeks, type Weeks } from './weekly';
 import * as workspaceStorage from './workspaceStorage';
 import type { Task } from './tasks';
 import { groups } from './tasks';
@@ -26,6 +27,7 @@ export type Preferences = {
   blockMinutes: number;
   flashcards?: FlashLibrary;
   lifeMap?: LifeMapLibrary;
+  weeks?: Weeks;
   luckyWheels?: WheelLibrary;
 };
 export type Planner = {
@@ -78,6 +80,7 @@ export function loadPlanner(): { data: Planner; error: boolean } {
       x.preferences.blockMinutes > 1440 ||
       (x.preferences.flashcards !== undefined &&
         !validFlashcards(x.preferences.flashcards)) ||
+      (x.preferences.weeks !== undefined && !validWeeks(x.preferences.weeks)) ||
       (x.preferences.luckyWheels !== undefined &&
         !validWheelLibrary(x.preferences.luckyWheels))
     )
