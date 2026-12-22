@@ -18,7 +18,7 @@ async function deck(page: Page, name: string) {
   await page.getByRole('button', { name: 'Lưu Deck' }).click();
 }
 
-test('creates a formatted card with an image and saves real SM-2 review after reload', async ({
+test('creates a formatted card with an image and saves a fixed-interval review after reload', async ({
   page,
 }) => {
   await page.clock.setSystemTime(today);
@@ -39,7 +39,7 @@ test('creates a formatted card with an image and saves real SM-2 review after re
   await page.getByRole('button', { name: 'Lưu thẻ' }).click();
   await page.getByRole('button', { name: /Bắt đầu ôn tập/ }).click();
   await expect(
-    page.getByRole('button', { name: 'Nhớ 1 ngày', exact: true }),
+    page.getByRole('button', { name: 'Nhớ 4 ngày', exact: true }),
   ).toBeDisabled();
   await expect(page.locator('.flash-study-card strong')).toHaveText('learn');
   await expect(
@@ -47,7 +47,10 @@ test('creates a formatted card with an image and saves real SM-2 review after re
   ).toHaveCount(0);
   await page.getByRole('button', { name: 'Xem đáp án' }).click();
   await expect(page.getByAltText('Hình minh họa đáp án')).toBeVisible();
-  await page.getByRole('button', { name: 'Nhớ 1 ngày', exact: true }).click();
+  for (const name of ['Chưa nhớ 1 ngày', 'Khó 2 ngày', 'Nhớ 4 ngày', 'Dễ 7 ngày']) {
+    await expect(page.getByRole('button', { name, exact: true })).toBeEnabled();
+  }
+  await page.getByRole('button', { name: 'Nhớ 4 ngày', exact: true }).click();
   await page.getByRole('button', { name: 'Về Dashboard' }).click();
   await page.reload();
   await expect(
@@ -55,11 +58,11 @@ test('creates a formatted card with an image and saves real SM-2 review after re
   ).toBeDisabled();
   await page.getByRole('button', { name: '7 ngày tới' }).click();
   await expect(
-    page.getByRole('listitem').filter({ hasText: '10/12' }),
+    page.getByRole('listitem').filter({ hasText: '13/12' }),
   ).toContainText('1');
   await page.getByRole('button', { name: 'Lịch sử ôn' }).click();
-  await expect(page.getByText('Ôn lại 10/12 · 1 ngày')).toBeVisible();
-  await page.clock.setSystemTime(new Date(2026, 11, 10, 12));
+  await expect(page.getByText('Ôn lại 13/12 · 4 ngày')).toBeVisible();
+  await page.clock.setSystemTime(new Date(2026, 11, 13, 12));
   await page.reload();
   await expect(
     page.getByRole('button', { name: /Bắt đầu ôn tập \(1 thẻ\)/ }),
@@ -158,7 +161,7 @@ test('edits and deletes cards and Decks by ID while preserving review history', 
   await expect(
     page.getByText('Đáp án đã cập nhật', { exact: true }),
   ).toBeVisible();
-  await page.getByRole('button', { name: 'Khó 1 ngày', exact: true }).click();
+  await page.getByRole('button', { name: 'Khó 2 ngày', exact: true }).click();
   await page.getByRole('button', { name: 'Về Dashboard' }).click();
   page.on('dialog', (dialog) => dialog.accept());
   await page

@@ -1,8 +1,8 @@
 export const ratings = [
-  { id: 'again', label: 'Chưa nhớ', quality: 1 },
-  { id: 'hard', label: 'Khó', quality: 3 },
-  { id: 'good', label: 'Nhớ', quality: 4 },
-  { id: 'easy', label: 'Rất nhớ', quality: 5 },
+  { id: 'again', label: 'Chưa nhớ', quality: 1, interval: 1 },
+  { id: 'hard', label: 'Khó', quality: 3, interval: 2 },
+  { id: 'good', label: 'Nhớ', quality: 4, interval: 4 },
+  { id: 'easy', label: 'Dễ', quality: 5, interval: 7 },
 ] as const;
 export type Rating = (typeof ratings)[number]['id'];
 export type FlashPlan = {
@@ -124,13 +124,13 @@ export function validFlashcards(value: unknown): value is FlashLibrary {
   );
 }
 
-/** SuperMemo SM-2 with four mapped quality scores and a one-day lapse interval. See docs/flashcards.md. */
+/** Fixed review intervals by rating. Keep legacy ease/repetition metadata for workspace compatibility. */
 export function flashSchedule(
   rating: Rating,
   day: string,
   previous?: FlashPlan,
 ): FlashPlan {
-  const quality = ratings.find((option) => option.id === rating)!.quality;
+  const { quality, interval } = ratings.find((option) => option.id === rating)!;
   const oldEase = previous?.ease ?? 2.5;
   const distance = 5 - quality;
   const ease = Math.max(
@@ -139,12 +139,7 @@ export function flashSchedule(
       100,
   );
   const repetitions = quality < 3 ? 0 : (previous?.repetitions ?? 0) + 1;
-  const interval =
-    repetitions <= 1
-      ? 1
-      : repetitions === 2
-        ? 6
-        : Math.min(36500, Math.ceil(previous!.interval * oldEase));
+
   return { ease, interval, repetitions, due: flashDayAfter(day, interval) };
 }
 

@@ -9,36 +9,26 @@ import {
 } from './flashcards';
 
 const day = '2026-12-09';
-it('uses the SM-2 quality formula, previous ease factor and one-day lapse', () => {
-  const first = flashSchedule('hard', day);
-  expect(first).toEqual({
-    ease: 2.36,
-    interval: 1,
-    repetitions: 1,
-    due: '2026-12-10',
-  });
-  const second = flashSchedule('easy', first.due, first);
-  expect(second).toEqual({
-    ease: 2.46,
-    interval: 6,
-    repetitions: 2,
-    due: '2026-12-16',
-  });
-  const third = flashSchedule('good', second.due, second);
-  expect(third).toEqual({
-    ease: 2.46,
-    interval: 15,
-    repetitions: 3,
-    due: '2026-12-31',
-  });
-  expect(flashSchedule('again', third.due, third)).toEqual({
-    ease: 1.92,
-    interval: 1,
-    repetitions: 0,
-    due: '2027-01-01',
-  });
+it('uses distinct fixed intervals on the first review and later reviews', () => {
+  const cases = [
+    ['again', 1, '2026-12-10'],
+    ['hard', 2, '2026-12-11'],
+    ['good', 4, '2026-12-13'],
+    ['easy', 7, '2026-12-16'],
+  ] as const;
+  const oldPlan = { ease: 2.6, interval: 30, repetitions: 5, due: day };
+  for (const [rating, interval, due] of cases) {
+    expect(flashSchedule(rating, day)).toMatchObject({ interval, due });
+    expect(flashSchedule(rating, day, oldPlan)).toMatchObject({ interval, due });
+  }
+});
+it('shortens the interval when forgotten and preserves compatible review metadata', () => {
+  const first = flashSchedule('easy', '2026-12-23');
+  expect(first).toEqual({ ease: 2.6, interval: 7, repetitions: 1, due: '2026-12-30' });
+  const forgotten = flashSchedule('again', first.due, first);
+  expect(forgotten).toEqual({ ease: 2.06, interval: 1, repetitions: 0, due: '2026-12-31' });
+  expect(flashSchedule('easy', forgotten.due, forgotten).due).toBe('2027-01-07');
   expect(flashSchedule('again', day, { ...first, ease: 1.3 }).ease).toBe(1.3);
-  expect(flashSchedule('good', day, { ...second, ease: 1.4 }).interval).toBe(9);
 });
 it('orders overdue before new and excludes future dates across a calendar change', () => {
   const newCard: FlashCard = {

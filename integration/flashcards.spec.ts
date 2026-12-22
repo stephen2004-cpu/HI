@@ -81,12 +81,12 @@ test('offline reviews synchronize via the workspace to a second device', async (
     await desktop.setOffline(true);
     await p.getByRole('button', { name: /Bắt đầu ôn tập/ }).click();
     await p.getByRole('button', { name: 'Xem đáp án' }).click();
-    await p.getByRole('button', { name: 'Rất nhớ 1 ngày' }).click();
+    await p.getByRole('button', { name: 'Dễ 7 ngày' }).click();
     await p.getByRole('button', { name: 'Về Dashboard' }).click();
     const review = (await stored(p))?.reviews[0];
     expect(review?.plan).toMatchObject({
       repetitions: 1,
-      interval: 1,
+      interval: 7,
       ease: 2.6,
     });
     expect((await stored(q))?.reviews).toHaveLength(0);
@@ -99,7 +99,7 @@ test('offline reviews synchronize via the workspace to a second device', async (
       q.getByRole('button', { name: /Bắt đầu ôn tập/ }),
     ).toBeDisabled();
     await q.getByRole('button', { name: 'Lịch sử ôn' }).click();
-    await expect(q.getByText('Rất nhớ', { exact: true })).toBeVisible();
+    await expect(q.getByText('Dễ', { exact: true })).toBeVisible();
     expect((await stored(q))?.cards[0]?.plan).toEqual(review?.plan);
   } finally {
     await desktop.close();
