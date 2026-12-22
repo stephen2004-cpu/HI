@@ -40,6 +40,7 @@ import {
   sameMapLink,
   scaleMapImage,
   snapMapNode,
+  mapBranchVisibility,
   visibleMapNodes,
   zoomMap,
   type LifeMap as MapData,
@@ -188,7 +189,8 @@ export default function LifeMapBoard({
     };
   }, [scope]);
 
-  const visible = board ? visibleMapNodes(board) : [];
+  const branches = board ? mapBranchVisibility(board) : null;
+  const visible = branches?.visible ?? [];
   const sized = resizing
     ? visible.map((node) =>
         node.id === resizing.id
@@ -1347,9 +1349,7 @@ export default function LifeMapBoard({
                     selected.includes(node.id) || !!moving?.points.has(node.id)
                   }
                   linkTarget={moving?.target === node.id}
-                  hasChildren={
-                    !!board?.nodes.some((item) => item.parent === node.id)
-                  }
+                  hasChildren={!!branches?.parents.has(node.id)}
                   onPointerDown={(event) => {
                     event.stopPropagation();
                     begin(event, node);

@@ -615,3 +615,44 @@ test('deletes only the selected map tab and supports an empty map library', asyn
   await addMap.click();
   await expect(rename).toBeFocused();
 });
+
+test('collapses and restores a linked image with its ancestor after reload', async ({
+  page,
+}) => {
+  await page.goto('/#Life%20Map');
+  const canvas = page.getByRole('region', { name: 'Bản đồ cuộc sống' });
+  const thinking = canvas.getByRole('button', { name: 'Tư duy', exact: true });
+  await expect(thinking).toBeVisible();
+  await page.getByRole('button', { name: 'Vừa màn hình', exact: true }).click();
+  await page.getByLabel('Chọn tệp ảnh', { exact: true }).setInputFiles({
+    name: 'Ảnh liên kết.png',
+    mimeType: 'image/png',
+    buffer: png,
+  });
+  const image = canvas.getByRole('button', {
+    name: 'Ảnh liên kết.png',
+    exact: true,
+  });
+  await expect(image).toHaveAttribute('aria-pressed', 'true');
+  const connect = page.getByRole('button', { name: 'Liên kết', exact: true });
+  await connect.click();
+  await thinking.click();
+  const first = canvas.getByRole('button', {
+    name: 'Liên kết Ảnh liên kết.png đến Tư duy',
+    exact: true,
+  });
+  await expect(first).toHaveCount(1);
+  await canvas.getByRole('button', { name: 'Thu gọn nhánh Kiến thức' }).click();
+  await expect(thinking).toHaveCount(0);
+  await expect(image).toHaveCount(0);
+  await expect(first).toHaveCount(0);
+  await page.reload();
+  await canvas.getByRole('button', { name: 'Mở nhánh Kiến thức' }).click();
+  await expect(thinking).toBeVisible();
+  await expect(image).toBeVisible();
+  await expect(first).toHaveCount(1);
+  await page.getByRole('button', { name: 'Vừa màn hình', exact: true }).click();
+  await canvas.getByRole('button', { name: 'Thu gọn nhánh Tư duy' }).click();
+  await expect(image).toHaveCount(0);
+  await expect(thinking).toBeVisible();
+});

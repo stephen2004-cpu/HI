@@ -167,13 +167,50 @@ export function scaleMapImage({ width, height }: MapImageSize, factor: number) {
   return { width: width * scale, height: height * scale };
 }
 
-export function visibleMapNodes(board: LifeMap) {
+export function mapBranchVisibility(board: LifeMap) {
   const byId = new Map(board.nodes.map((node) => [node.id, node]));
-  return board.nodes.filter((node) => {
-    for (let parent = node.parent; parent; parent = byId.get(parent)?.parent)
-      if (byId.get(parent)?.collapsed) return false;
-    return true;
-  });
+  const children = new Map<string, string[]>();
+  const remaining = new Map<string, number>();
+  function attach(parent: string, child: string) {
+    const list = children.get(parent) ?? [];
+    list.push(child);
+    children.set(parent, list);
+    remaining.set(child, (remaining.get(child) ?? 0) + 1);
+  }
+
+  for (const node of board.nodes)
+    if (node.parent) attach(node.parent, node.id);
+
+  // Pasted images can be linked in either direction. An explicit parent wins.
+  for (const link of board.links) {
+    const from = byId.get(link.from);
+    const to = byId.get(link.to);
+    if (!from || !to) continue;
+    if (from.image && !from.parent && !to.image) attach(to.id, from.id);
+    if (to.image && !to.parent && !from.image) attach(from.id, to.id);
+  }
+
+  const hidden = new Set<string>();
+  const closed = new Set(board.nodes.filter((n) => n.collapsed).map((n) => n.id));
+  for (const id of closed) {
+    for (const child of children.get(id) ?? []) {
+      // Keep a shared image visible while another branch still shows it.
+      const count = remaining.get(child)! - 1;
+      remaining.set(child, count);
+      if (count === 0) {
+        hidden.add(child);
+        closed.add(child);
+      }
+    }
+  }
+  return {
+    visible: board.nodes.filter((node) => !hidden.has(node.id)),
+    parents: new Set(children.keys()),
+  };
+}
+
+export function visibleMapNodes(board: LifeMap) {
+  return mapBranchVisibility(board).visible;
 }
 
 export function addMapLink(board: LifeMap, from: string, to: string) {
