@@ -41,6 +41,10 @@ import {
   scaleMapImage,
   snapMapNode,
   mapBranchVisibility,
+  setMapRoot,
+  changeMapParent,
+  mapParentOptions,
+  mapHeadingLevels,
   visibleMapNodes,
   zoomMap,
   type LifeMap as MapData,
@@ -263,6 +267,20 @@ export default function LifeMapBoard({
     selected.length === 1
       ? visible.find((node) => node.id === selected[0])
       : undefined;
+  const [pendingHeading, setPendingHeading] = useState<{node: MapNode; level: number}>();
+  const levels = mapHeadingLevels(visible);
+  const headingNode = selectedNode?.image ? undefined : selectedNode;
+  const level = headingNode && levels.get(headingNode.id);
+  const requested = pendingHeading && pendingHeading.node === headingNode
+    ? pendingHeading.level : undefined;
+  const parents = selectedNode ? mapParentOptions(visible, selectedNode.id) : [];
+  const candidates = (depth: number) =>
+    parents.filter((node) => levels.get(node.id) === depth - 1);
+  const chooseParent = (parent?: string) => {
+    setPendingHeading(undefined);
+    if (selectedNode)
+      void commit((map) => changeMapParent(map, selectedNode.id, parent));
+  };
   const editingNode = visible.find((node) => node.id === editing);
   const regionToEdit = regions.find((region) => region.id === editingRegion);
   const activeRegion = regions.find((region) => region.id === selectedRegion);
@@ -1142,6 +1160,58 @@ export default function LifeMapBoard({
             >
               <Link2 size={17} /> Liên kết
             </button>
+            <label className="life-map-parent">
+              Phân cấp
+              <select
+                aria-label="Cấp Heading"
+                title="Chọn một ô chữ. Heading 1 đặt ô làm gốc. Các cấp sau cần ô cha ở cấp liền trước."
+                disabled={!headingNode}
+                value={requested ?? level ?? ''}
+                onChange={(event) => {
+                  if (!headingNode) return;
+                  const depth = Number(event.target.value);
+                  setPendingHeading(undefined);
+                  if (depth === level) return;
+                  if (depth === 1) {
+                    void commit((map) => setMapRoot(map, headingNode.id));
+                    return;
+                  }
+                  const options = candidates(depth);
+                  if (options.length === 1) chooseParent(options[0].id);
+                  else setPendingHeading({ node: headingNode, level: depth });
+                }}
+              >
+                <option disabled value="">Heading 1–4</option>
+                {level && level > 4 && <option disabled value={level}>Cấp {level}</option>}
+                {[1, 2, 3, 4].map((depth) => (
+                  <option key={depth} value={depth}
+                    disabled={depth > 1 && !candidates(depth).length}>
+                    Heading {depth}{depth === 1 ? ' · Đặt làm gốc' : ''}
+                  </option>
+                ))}
+              </select>
+            </label>
+            {selectedNode && (
+              <label className="life-map-parent">
+                Ô cha
+                <select
+                  aria-label="Chọn ô cha"
+                  value={requested ? '' : selectedNode.parent ?? ''}
+                  onChange={(event) => chooseParent(event.target.value || undefined)}
+                >
+                  {requested ? (
+                    <option disabled value="">Chọn ô H{requested - 1}…</option>
+                  ) : (
+                    <option value="">Không có ô cha</option>
+                  )}
+                  {(requested ? candidates(requested) : parents).map((node) => (
+                    <option key={node.id} value={node.id}>
+                      H{levels.get(node.id)} · {node.title}
+                    </option>
+                  ))}
+                </select>
+              </label>
+            )}
             <button
               disabled={!selectedLink}
               title="Chọn mũi tên nét đứt để gỡ liên kết (Delete)"
