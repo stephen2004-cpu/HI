@@ -303,7 +303,7 @@ ngày lịch, không cộng cố định 24 giờ để tránh lệch ngày.
 Logo đính kèm vẫn chỉ có dạng ảnh hiển thị trong hội thoại; workspace không
 có tệp PNG/SVG gốc và repository sau fetch cũng không có docs/design-references.
 Header/favicon giữ logo cũ, không tạo lại logo hoặc thay bằng ảnh minh họa.
-Không có manifest PWA hay cấu hình icon màn hình chính trong repository.
+Xem hướng dẫn ngoại tuyến ở cuối tài liệu.
 
 ## Supabase Auth — V2
 
@@ -340,6 +340,25 @@ Xem [quy tắc ngày, Habit, dữ liệu và trạng thái logo Chim Ưng](docs/
 
 Đã thay biểu tượng Header, favicon ICO/PNG và Apple Touch Icon từ ảnh gốc
 `LBD_GO_Infographic_va_Prompt.png` vừa được cung cấp trong Git. Có App Icon
-192/512 px; không vẽ lại logo, không thêm PWA/service worker. Các ghi chú chờ
+192/512 px dùng trong manifest PWA. Các ghi chú chờ
 logo ở những giai đoạn trước là lịch sử và đã được xử lý ở bản cập nhật này.
 Xem [vùng cắt, kiểm tra pixel, kích thước và cách tạo lại](docs/falcon-branding.md).
+
+## Dùng ngoại tuyến
+
+Chạy `npm run build` và phục vụ toàn bộ thư mục `dist` ở gốc tên miền HTTPS hoặc localhost. Bản dev không cài service worker. Mở ứng dụng lần đầu khi có mạng để tải giao diện, font, biểu tượng và các màn hình tải theo nhu cầu. Đăng nhập và đợi đồng bộ nếu dùng tài khoản. Mỗi lần cập nhật, đóng các cửa sổ cũ để kích hoạt bản mới.
+
+Dữ liệu khách chỉ lưu trên thiết bị. Workspace tài khoản dùng localStorage theo người dùng. Cờ dirty và revision tạo hàng đợi gộp các lần sửa thành bản mới nhất. Khi mở lại hoặc có mạng, ứng dụng kiểm tra phiên bản và gửi qua RPC hiện có. Nếu hai thiết bị sửa khác nhau, hãy sao lưu trước khi chọn bản cần giữ trong Tài khoản & đồng bộ. Life Map và Speak Lab tiếp tục dùng IndexedDB. Đăng nhập, làm mới phiên đã hết hạn và tệp trên Supabase Storage cần có mạng. Xóa dữ liệu trang web hoặc hệ điều hành thu hồi dung lượng có thể làm mất thay đổi chưa đồng bộ.
+
+### Kiểm thử
+
+Dùng riêng một bản build thử nghiệm với RPC mô phỏng. Không triển khai bản này.
+
+```sh
+VITE_SUPABASE_URL=https://offline-test.invalid VITE_SUPABASE_PUBLISHABLE_KEY=test npm run build
+npm run preview -- --port 4173
+# Trong terminal khác
+node scripts/test-offline.mjs
+```
+
+Trên iPhone, chạy riêng từng vòng trong Safari và từ biểu tượng Thêm vào màn hình chính. Mở trực tuyến và đăng nhập trong từng chế độ vì bộ nhớ có thể tách biệt. Tắt Wi-Fi và dữ liệu di động, đóng và mở lại ứng dụng. Tạo, sửa, xóa Task và thu một nhánh Life Map có vùng chứa ảnh. Đóng và mở lại khi vẫn mất mạng. Kiểm tra dữ liệu, khung vùng và trạng thái. Bật mạng, đợi Đã đồng bộ và xác minh trên thiết bị thứ hai. Lặp lại với mạng được bật trước khi mở lại. Kiểm tra xung đột bằng cách sửa cùng một Task trên thiết bị thứ hai trong lúc thiết bị đầu đang ngoại tuyến.

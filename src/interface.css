@@ -2480,3 +2480,47 @@ body:has(.app-shell--fixed) {
   border-radius: 10px;
   padding: 10px;
 }
+
+.feature-menu {
+  display: none;
+}
+@media (max-width: 767px) {
+  .feature-menu {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    width: 100%;
+    min-height: 44px;
+    padding: 0 12px;
+    font: inherit;
+    font-weight: 600;
+    color: var(--gold);
+    background: transparent;
+    border: 0;
+  }
+  #feature-navigation[data-open='false'] {
+    display: none;
+  }
+  #feature-navigation[data-open='true'] {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    max-height: 46dvh;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    margin: 0;
+  }
+  #feature-navigation button {
+    min-height: 44px;
+    font-size: 13px;
+    white-space: normal;
+  }
+  .account-bar > span:first-child {
+    display: none;
+  }
+  .account-bar {
+    justify-content: space-between;
+    gap: 4px;
+    padding: 4px 8px;
+    font-size: 11px;
+  }
+}

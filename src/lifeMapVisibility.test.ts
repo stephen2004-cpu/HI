@@ -36,3 +36,25 @@ it.each([
   other.collapsed = true;
   expect(ids()).not.toContain('photo');
 });
+
+import { visibleMapRegions } from './lifeMapRegions';
+it('hides descendant frames, fits mixed frames and restores original geometry', () => {
+  const root = node('root');
+  const child = node('child', 'root');
+  const frame = {
+    id: 'r',
+    title: 'Chapter',
+    x: -200,
+    y: -200,
+    width: 1200,
+    height: 900,
+    nodeIds: ['child'],
+  };
+  const mixed = { ...frame, id: 'm', nodeIds: ['root', 'child'] };
+  const blank = { ...frame, id: 'b', nodeIds: [] };
+  const visible = new Map([[root.id, root]]);
+  expect(visibleMapRegions([frame, blank], visible)).toEqual([blank]);
+  expect(visibleMapRegions([mixed], visible)[0].width).toBeLessThan(1200);
+  visible.set(child.id, child);
+  expect(visibleMapRegions([mixed], visible)[0]).toBe(mixed);
+});

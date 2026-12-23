@@ -20,6 +20,7 @@ import { createPortal } from 'react-dom';
 import {
   ArrowUpRight,
   Bell,
+  Menu,
   BookOpen,
   Check,
   ChevronRight,
@@ -286,14 +287,29 @@ export default function App() {
     setReviewState({ reviews: next, error: false });
     return true;
   };
+  const [menuOpen, setMenuOpen] = useState(false);
+  const menuButton = useRef<HTMLButtonElement>(null);
+  useEffect(() => {
+    if (!menuOpen) return;
+    const dismiss = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') {
+        setMenuOpen(false);
+        menuButton.current?.focus();
+      }
+    };
+    window.addEventListener('keydown', dismiss);
+    return () => window.removeEventListener('keydown', dismiss);
+  }, [menuOpen]);
   const navigate = (next: string) => {
     setTaskState(readTasks());
+    setMenuOpen(false);
     setScreen(next);
     location.hash = encodeURI(next);
   };
   useEffect(() => {
     const change = () => {
       const next = decodeURI(location.hash.slice(1));
+      setMenuOpen(false);
       setScreen(screens.includes(next) ? next : 'Lịch');
       setTaskState(readTasks());
     };
@@ -952,7 +968,7 @@ export default function App() {
     </button>
   );
   const navigation = (
-    <nav className="app-nav" aria-label="Điều hướng chính">
+    <nav id="feature-navigation" data-open={menuOpen} className="app-nav" aria-label="Điều hướng chính">
       {screens.filter(item=>item!=='LBD Falcon'||falcon.game?.mode!=='Tắt').map((item) => (
         <button
           key={item}
@@ -1009,6 +1025,12 @@ export default function App() {
         }
         role={fixedWorkspace ? 'complementary' : undefined}
       >
+        <button className="feature-menu" ref={menuButton}
+          aria-expanded={menuOpen} aria-controls="feature-navigation"
+          aria-label={menuOpen ? 'Đóng menu' : 'Mở menu'}
+          onClick={() => setMenuOpen(!menuOpen)}>
+          {menuOpen ? <X size={20} /> : <Menu size={20} />} {screen}
+        </button>
         {navigation}
         {onCalendar && (
           <div className="calendar-sidebar">

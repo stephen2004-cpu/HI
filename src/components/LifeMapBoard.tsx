@@ -57,6 +57,7 @@ import {
   addMapRegionLink,
   assignMapRegions,
   growMapRegion,
+  visibleMapRegions,
   moveMapRegion,
   regionAt,
   regionLinkPath,
@@ -245,7 +246,7 @@ export default function LifeMapBoard({
       node,
     ]),
   );
-  const paintedRegions = regions.map((region) =>
+  const paintedRegions = visibleMapRegions(regions, fixedMembers).map((region) =>
     growMapRegion(
       regionMovement?.id === region.id
         ? {

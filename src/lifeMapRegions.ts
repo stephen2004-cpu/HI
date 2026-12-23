@@ -177,3 +177,25 @@ export function growMapRegion(region: MapRegion, nodes: Map<string, MapNode>) {
   );
   return { ...region, x, y, width: right - x, height: bottom - y };
 }
+
+// Project the frame only. Keep the original rectangle and membership for expansion.
+export function visibleMapRegions(
+  regions: MapRegion[],
+  nodes: Map<string, MapNode>,
+) {
+  return regions.flatMap((region) => {
+    const members = region.nodeIds.flatMap((id) => nodes.get(id) ?? []);
+    if (members.length === region.nodeIds.length) return [region];
+    if (!members.length) return [];
+    const box = mapBounds(members);
+    return [
+      {
+        ...region,
+        x: box.x - 18,
+        y: box.y - 54,
+        width: Math.max(160, box.width + 36),
+        height: Math.max(96, box.height + 72),
+      },
+    ];
+  });
+}

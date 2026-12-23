@@ -270,6 +270,8 @@ export class WorkspaceSync {
           'loading',
           'Đang kiểm tra bản mới trên máy chủ; bạn có thể dùng dữ liệu đã lưu trên thiết bị.',
         );
+      if (typeof navigator !== 'undefined' && navigator.onLine === false)
+        throw new Error('Offline');
       const remote = await this.remote();
       if (this.stopped) return;
       const local = readMeta(this.id);
@@ -347,6 +349,7 @@ export class WorkspaceSync {
     this.notify('pending', 'Đang chờ đồng bộ…');
   }
   async tick() {
+    if (typeof navigator !== 'undefined' && navigator.onLine === false) return;
     if (
       this.stopped ||
       this.busy ||
@@ -366,6 +369,7 @@ export class WorkspaceSync {
       }
       if (meta.dirty) {
         if (this.acknowledgeUnchanged()) return;
+        this.notify('loading', 'Đang đồng bộ…');
         const snapshot = readWorkspace(this.id),
           serialized = workspaceFingerprint(snapshot);
         const hasDeletions =

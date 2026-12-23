@@ -22,3 +22,9 @@ ReactDOM.createRoot(document.getElementById('root')!).render(
     </PasswordRecovery>
   </React.StrictMode>,
 );
+
+if (import.meta.env.PROD && 'serviceWorker' in navigator) {
+  navigator.serviceWorker.register('/sw.js').catch((error) => {
+    console.warn('Không thể cài bộ nhớ ngoại tuyến', error);
+  });
+}

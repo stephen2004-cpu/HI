@@ -22,6 +22,16 @@ import {
   type Workspace,
 } from './workspace';
 export default function AccountApp() {
+  const [online, setOnline] = useState(navigator.onLine);
+  useEffect(() => {
+    const update = () => setOnline(navigator.onLine);
+    window.addEventListener('online', update);
+    window.addEventListener('offline', update);
+    return () => {
+      window.removeEventListener('online', update);
+      window.removeEventListener('offline', update);
+    };
+  }, []);
   const [session, setSession] = useState<Session | null>(null),
     [authReady, setAuthReady] = useState(!supabase),
     [readyScope, setReadyScope] = useState<string | null | undefined>(
@@ -223,9 +233,13 @@ export default function AccountApp() {
         <button className="button outline" onClick={() => setOpen(!open)}>
           {id ? 'Tài khoản & đồng bộ' : 'Đăng nhập / Đăng ký'}
         </button>
-        {id && (
-          <span role="status" className={`sync-status ${status}`}>
-            {syncMessage}
+        {(id || !online) && (
+          <span role="status" title={syncMessage} className={`sync-status ${online ? status : "offline"}`}>
+            {!online ? (readyScope === id ? 'Ngoại tuyến · Đã lưu trên thiết bị' : 'Ngoại tuyến')
+              : status === 'pending' ? 'Đã lưu trên thiết bị'
+              : status === 'loading' ? 'Đang đồng bộ…'
+              : status === 'error' ? `Lỗi đồng bộ · ${syncMessage}`
+              : status === 'synced' ? 'Đã đồng bộ' : syncMessage}
           </span>
         )}
       </div>
