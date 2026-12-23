@@ -382,7 +382,9 @@ export default function Flashcards({
       })
     ) {
       setEditor(undefined);
-      setNotice('Đã lưu thẻ.');
+      setQuery('');
+      setNotice('Đã lưu thẻ trên thiết bị.');
+      if (scope !== 'guest') window.dispatchEvent(new Event('lbd-card-saved'));
     }
   }
   async function beginAction(next: typeof action) {

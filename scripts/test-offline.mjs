@@ -12,8 +12,30 @@ try {
     });
     let revision = 0,
       payload = null;
+    let patches = 0;
     await context.route('https://offline-test.invalid/**', async (route) => {
       const req = route.request();
+      if (
+        req.method() === 'PATCH' &&
+        req.url().includes('/rest/v1/lbd_workspaces?')
+      ) {
+        const filters = new URL(req.url()).searchParams;
+        expect(filters.get('user_id')).toBe('eq.test');
+        expect(filters.get('revision')).toBe('eq.' + revision);
+        const body = req.postDataJSON();
+        expect(body.revision).toBe(revision + 1);
+        expect(body.preferences.lifeMap).toEqual(
+          payload.planner.preferences.lifeMap,
+        );
+        patches++;
+        if (patches === 1)
+          return route.fulfill({
+            status: 503,
+            json: { code: 'PGRST002', message: 'test' },
+          });
+        payload.planner.preferences = body.preferences;
+        return route.fulfill({ json: [{ revision: ++revision }] });
+      }
       if (req.url().endsWith('/lbd_read_workspace'))
         return route.fulfill({ json: { revision, payload } });
       if (req.url().endsWith('/lbd_commit_workspace')) {
@@ -115,6 +137,70 @@ try {
         (node) => node.title === 'Kiến thức' && node.collapsed,
       ),
     ).toBe(true);
+    await page.close();
+    payload.planner.preferences.flashcards = {
+      version: 1,
+      decks: [
+        { id: 'deck', name: 'Kiến thức hằng ngày', updated: 1, category: '' },
+      ],
+      cards: [1, 2].map((n) => ({
+        id: String(n),
+        deckId: 'deck',
+        front: { text: 'Q' + n },
+        back: { text: 'A' + n },
+      })),
+      reviews: [],
+    };
+    revision++;
+    page = await context.newPage();
+    page.setDefaultTimeout(8000);
+    await page.goto('/#Flashcard');
+    await expect(page.locator('.sync-status.synced')).toBeVisible();
+    await page.getByRole('button', { name: /Kiến thức hằng ngày/ }).click();
+    await page.getByRole('button', { name: 'Thêm thẻ' }).click();
+    await page
+      .getByRole('textbox', { name: 'Front (Mặt trước)', exact: true })
+      .fill('Q3');
+    await page
+      .getByRole('textbox', { name: 'Back (Mặt sau)', exact: true })
+      .fill('A3');
+    await page.getByRole('button', { name: 'Lưu thẻ' }).click();
+    await expect(page.locator('.sync-status.error')).toContainText('PGRST002');
+    await page.getByRole('button', { name: 'Tài khoản & đồng bộ' }).click();
+    await expect(page.locator('.account-panel')).toContainText(
+      'Máy này 3 thẻ · Máy chủ lần xác nhận gần nhất 2 thẻ',
+    );
+    await expect(page.getByText('Dùng bản máy chủ')).toHaveCount(0);
+    await page.close();
+    page = await context.newPage();
+    await page.goto('/#Flashcard');
+    await expect(page.locator('.sync-status.synced')).toBeVisible({
+      timeout: 12000,
+    });
+    expect(patches).toBe(2);
+    expect(
+      payload.planner.preferences.flashcards.cards.map((c) => c.front.text),
+    ).toEqual(['Q1', 'Q2', 'Q3']);
+    const other = await browser.newContext({
+      baseURL: 'http://127.0.0.1:4173',
+    });
+    await other.route('https://offline-test.invalid/**', (route) =>
+      route.request().url().endsWith('/lbd_read_workspace')
+        ? route.fulfill({ json: { revision, payload } })
+        : route.abort(),
+    );
+    const second = await other.newPage();
+    await second.addInitScript(
+      (token) => localStorage.setItem('lbd-supabase-auth', token),
+      await page.evaluate(() => localStorage.getItem('lbd-supabase-auth')),
+    );
+    await second.goto('/#Flashcard');
+    await expect(second.locator('.sync-status.synced')).toBeVisible({
+      timeout: 10000,
+    });
+    await second.getByRole('button', { name: /Kiến thức hằng ngày/ }).click();
+    await expect(second.getByText('Q3', { exact: true })).toHaveCount(1);
+    await other.close();
     console.log(width, 'passed');
     await context.close();
   }

@@ -39,6 +39,28 @@ class SyncTimeoutError extends Error {
   }
 }
 
+// Only show known error codes. Database messages can include user content.
+function syncIssue(error: unknown) {
+  const code = (error as { code?: unknown })?.code;
+  if (error instanceof Error && error.name === 'QuotaExceededError')
+    return 'Bộ nhớ thiết bị không đủ. Hãy sao lưu trước khi giải phóng dung lượng.';
+  if (code === 'PGRST301' || code === 'PGRST303')
+    return 'Phiên đăng nhập hết hạn. Hãy sao lưu trước khi đăng nhập lại.';
+  if (code === '42501') return 'Máy chủ từ chối quyền truy cập (42501).';
+  if (code === '57014')
+    return 'Máy chủ dừng truy vấn do quá thời gian (57014).';
+  if (typeof code === 'string' && /^(PGRST[0-9]{3}|[0-9A-Z]{5})$/.test(code))
+    return 'Mã máy chủ ' + code + '.';
+  if (code === '' || error instanceof TypeError)
+    return 'Không kết nối được với máy chủ.';
+  if (
+    error instanceof Error &&
+    error.message === 'Server has not confirmed the deletion marker.'
+  )
+    return 'Máy chủ chưa xác nhận mục đã xóa.';
+  return 'Chưa xác minh được dữ liệu.';
+}
+
 type Preferences = Workspace['planner']['preferences'];
 
 function retainTabDeletions(local: Preferences, remote?: Preferences) {
@@ -151,6 +173,76 @@ export class WorkspaceSync {
     return typeof call.abortSignal === 'function'
       ? call.abortSignal(signal)
       : call;
+  }
+  // Only skip the multi-table RPC when a known server snapshot proves all
+  // non-Flashcard fields are identical. RLS and revision CAS still apply.
+  private async commit(
+    snapshot: Workspace,
+    revision: number,
+    signal: AbortSignal,
+  ) {
+    const base = this.serverSnapshot;
+    const prefs = snapshot.planner.preferences;
+    if (
+      base?.payload &&
+      base.revision === revision &&
+      prefs.flashcards &&
+      typeof this.client.from === 'function'
+    ) {
+      const prior = base.payload.planner.preferences;
+      const withoutCardChanges = {
+        ...snapshot,
+        planner: {
+          ...snapshot.planner,
+          preferences: {
+            ...prefs,
+            flashcards: prior.flashcards,
+          },
+        },
+      };
+      if (workspaceFingerprint(withoutCardChanges) === base.fingerprint) {
+        const result = await this.client
+          .from('lbd_workspaces')
+          .update({
+            preferences: { ...prior, flashcards: prefs.flashcards },
+            revision: revision + 1,
+            updated_at: new Date().toISOString(),
+          })
+          .eq('user_id', this.id)
+          .eq('revision', revision)
+          .select('revision')
+          .abortSignal(signal);
+        if (!result.error) {
+          if (
+            result.data?.length === 1 &&
+            result.data[0].revision === revision + 1
+          ) {
+            if (signal.aborted || this.stopped) throw Error('Request stopped');
+            this.serverSnapshot = {
+              revision: revision + 1,
+              payload: snapshot,
+              fingerprint: workspaceFingerprint(snapshot),
+            };
+            return { data: revision + 1, error: null };
+          }
+          return { data: null, error: { code: '40001' } };
+        }
+        // A deployment can expose RPCs but not direct table updates.
+        if (!['42501', 'PGRST205', '42P01'].includes(result.error.code))
+          return { data: null, error: result.error };
+      }
+    }
+    return await this.rpc('lbd_commit_workspace', signal, {
+      expected_revision: revision,
+      payload: snapshot,
+    });
+  }
+  get confirmedCardCount() {
+    if (!this.serverSnapshot) return undefined;
+    return (
+      this.serverSnapshot.payload?.planner.preferences.flashcards?.cards
+        .length ?? 0
+    );
   }
   private editing() {
     return (
@@ -326,7 +418,7 @@ export class WorkspaceSync {
         'error',
         error instanceof SyncTimeoutError
           ? 'Máy chủ phản hồi quá lâu. Bản cục bộ được giữ; có thể thử tải lại khi kết nối ổn định.'
-          : 'Chưa tải được tài khoản. Bản cục bộ được giữ; kiểm tra mạng, cấu hình và migration.',
+          : `Chưa tải được tài khoản. ${syncIssue(error)} Bản cục bộ được giữ.`,
       );
     } finally {
       this.initializing = false;
@@ -368,6 +460,7 @@ export class WorkspaceSync {
     )
       return;
     this.busy = true;
+    let stage = 'Đọc dữ liệu';
     try {
       recoverIncoming(this.id);
       let meta = readMeta(this.id);
@@ -393,6 +486,7 @@ export class WorkspaceSync {
       }
       if (meta.dirty) {
         if (this.acknowledgeUnchanged()) return;
+        stage = 'Gửi dữ liệu';
         this.notify('loading', 'Đang đồng bộ…');
         const snapshot = readWorkspace(this.id),
           serialized = workspaceFingerprint(snapshot);
@@ -404,11 +498,7 @@ export class WorkspaceSync {
           fingerprint: serialized,
         };
         const { data, error } = await this.request(
-          async (signal) =>
-            await this.rpc('lbd_commit_workspace', signal, {
-              expected_revision: meta.revision,
-              payload: snapshot,
-            }),
+          (signal) => this.commit(snapshot, meta.revision, signal),
           'gửi dữ liệu',
           SYNC_WRITE_TIMEOUT_MS,
         );
@@ -452,6 +542,7 @@ export class WorkspaceSync {
         writeMeta(this.id, { revision: data, dirty: stillDirty });
         // A write/revision alone is not a server acknowledgement of this deletion.
         if (!stillDirty && hasDeletions) {
+          stage = 'Xác nhận sau khi gửi';
           const readBack = await this.remote();
           if (this.stopped) return;
           const expected = snapshot.habits.habits.filter(
@@ -530,7 +621,7 @@ export class WorkspaceSync {
         'error',
         error instanceof SyncTimeoutError
           ? `Máy chủ phản hồi quá lâu khi ${error.operation} (${error.seconds} giây). ${readMeta(this.id).dirty ? 'Thay đổi trên máy đang chờ đồng bộ.' : 'Chưa kiểm tra được bản mới.'} Ứng dụng sẽ tự thử lại.`
-          : 'Chưa đồng bộ được. Dữ liệu chờ gửi vẫn còn trên thiết bị; thử lại khi có mạng.',
+          : `${stage} thất bại. ${syncIssue(error)} ${readMeta(this.id).dirty ? 'Còn thay đổi chưa đồng bộ.' : 'Chưa kiểm tra được bản mới.'} Sẽ tự thử lại.`,
       );
     } finally {
       this.busy = false;

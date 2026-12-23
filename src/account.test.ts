@@ -815,3 +815,55 @@ it('checks a lost commit response before sending later edits against the confirm
   expect(readMeta('a')).toEqual({ revision: 3, dirty: false });
   engine.stop();
 });
+
+it('keeps a new Flashcard local when another device wins the preferences update', async () => {
+  const server = emptyWorkspace();
+  server.planner.preferences.flashcards = {
+    version: 1,
+    decks: [{ id: 'd', name: 'Deck', category: '', updated: 1 }],
+    cards: [],
+    reviews: [],
+  };
+  storeWorkspace('a', server);
+  writeMeta('a', { revision: 2, dirty: false });
+  let revision = 2;
+  const rpc = vi.fn(async () => ({
+    data: { revision, payload: server },
+    error: null,
+  }));
+  const query = {
+    update: vi.fn().mockReturnThis(),
+    eq: vi.fn().mockReturnThis(),
+    select: vi.fn().mockReturnThis(),
+    abortSignal: vi.fn(async () => ({ data: [], error: null })),
+  };
+  const engine = new WorkspaceSync(
+    { rpc, from: () => query } as unknown as SupabaseClient,
+    'a',
+    vi.fn(),
+  );
+  try {
+    await engine.start();
+    const local = readWorkspace('a');
+    local.planner.preferences.flashcards!.cards.push({
+      id: 'new-card',
+      deckId: 'd',
+      front: { text: 'Q' },
+      back: { text: 'A' },
+    });
+    storeWorkspace('a', local);
+    writeMeta('a', { revision: 2, dirty: true });
+    revision = 3;
+    await engine.tick();
+    expect(query.eq.mock.calls).toEqual([
+      ['user_id', 'a'],
+      ['revision', 2],
+    ]);
+    expect(engine.status).toBe('conflict');
+    expect(readMeta('a').dirty).toBe(true);
+    expect(readWorkspace('a')).toEqual(local);
+    expect(rpc.mock.calls).toHaveLength(2);
+  } finally {
+    engine.stop();
+  }
+});

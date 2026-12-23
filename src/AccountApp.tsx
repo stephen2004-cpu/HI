@@ -115,12 +115,15 @@ export default function AccountApp() {
     });
     engine.current = sync;
     const change = () => sync.localChanged();
+    const sendCard = () => void sync.tick();
+    window.addEventListener('lbd-card-saved', sendCard);
     window.addEventListener('lbd-workspace-changed', change);
     void sync.start();
     return () => {
       live = false;
       sync.stop();
       engine.current = null;
+      window.removeEventListener('lbd-card-saved', sendCard);
       window.removeEventListener('lbd-workspace-changed', change);
     };
   }, [id, authReady]);
@@ -225,6 +228,14 @@ export default function AccountApp() {
     }
   };
   const timedOut = status === 'error' && syncMessage.includes('phản hồi quá lâu');
+  let cardCounts = '';
+  if (open && id && readyScope === id && engine.current?.id === id) {
+    try {
+      const local = readWorkspace(id).planner.preferences.flashcards?.cards.length ?? 0;
+      const remote = engine.current.confirmedCardCount;
+      cardCounts = `Flashcard · Máy này ${local} thẻ · Máy chủ lần xác nhận gần nhất ${remote === undefined ? 'chưa rõ' : remote + ' thẻ'}`;
+    } catch { /* The workspace error is reported separately. */ }
+  }
   return (
     <>
       <div className="account-bar">
@@ -256,6 +267,7 @@ export default function AccountApp() {
               <p>
                 User ID: <code>{id}</code>
               </p>
+              {cardCounts && <p>{cardCounts}</p>}
               <p role={timedOut ? 'alert' : undefined}>{syncMessage}</p>
               <button
                 className="button outline"
@@ -280,7 +292,7 @@ export default function AccountApp() {
               >
                 Đăng xuất
               </button>
-              {!timedOut && ['conflict', 'remote-waiting', 'error'].includes(status) && (
+              {['conflict', 'remote-waiting'].includes(status) && (
                 <div role="alert">
                   <p>
                     Cần chọn bản dữ liệu. Bản bị thay thế sẽ được sao lưu cục bộ
