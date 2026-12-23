@@ -29,3 +29,18 @@ test('guest timer remains usable and account import cannot happen without login'
     .poll(() => savedHistory(page), { timeout: 6000 })
     .toMatchObject([{ status: 'completed' }]);
 });
+
+test('login overlays the planner without moving it', async ({ page }) => {
+  await page.goto('/');
+  const planner = page.locator('.app-shell');
+  await expect(planner).toBeVisible();
+  const before = await planner.boundingBox();
+  await page.getByRole('button', { name: 'Đăng nhập / Đăng ký' }).click();
+  const panel = page.locator('dialog.account-panel:modal');
+  await expect(panel).toBeInViewport({ ratio: 0.99 });
+  await expect(panel.getByLabel('Email', { exact: true })).toBeInViewport();
+  await expect(panel.getByLabel('Mật khẩu', { exact: true })).toBeInViewport();
+  expect(await planner.boundingBox()).toEqual(before);
+  await page.keyboard.press('Escape');
+  await expect(panel).toHaveCount(0);
+});

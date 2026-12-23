@@ -127,6 +127,15 @@ export default function AccountApp() {
       window.removeEventListener('lbd-workspace-changed', change);
     };
   }, [id, authReady]);
+  const Panel = id ? 'section' : 'dialog';
+  const dialog = useRef<HTMLElement | null>(null);
+  useEffect(() => {
+    const panel = dialog.current;
+    if (!open || !(panel instanceof HTMLDialogElement)) return;
+    panel.showModal();
+    return () => panel.close();
+  }, [open, id]);
+
   const submit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!supabase) return;
@@ -183,6 +192,7 @@ export default function AccountApp() {
     try {
       const { error } = await supabase.auth.signOut({ scope: 'local' });
       if (error) throw error;
+      setOpen(false);
       setMode('login');
       setPassword('');
       setConsent(false);
@@ -257,7 +267,12 @@ export default function AccountApp() {
         )}
       </div>
       {open && (
-        <section className="account-panel" aria-label="Tài khoản Supabase">
+        <Panel
+          ref={(node: HTMLElement | null) => { dialog.current = node; }}
+          className="account-panel"
+          aria-label="Tài khoản Supabase"
+          onCancel={() => setOpen(false)}
+        >
           <button className="text-button" onClick={() => setOpen(false)}>
             Đóng tài khoản
           </button>
@@ -510,7 +525,7 @@ export default function AccountApp() {
                   </label>
                 )}
                 <button className="button primary" disabled={!supabase || busy}>
-                  {mode === 'reset'
+                  {busy ? 'Đang xử lý…' : mode === 'reset'
                     ? 'Gửi email khôi phục'
                     : mode === 'login'
                       ? 'Đăng nhập bằng email'
@@ -536,7 +551,7 @@ export default function AccountApp() {
             </>
           )}
           {message && <p role="status">{message}</p>}
-        </section>
+        </Panel>
       )}
       {authReady && readyScope === id ? (
         <App key={`${id ?? 'guest'}:${generation}`} />

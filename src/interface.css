@@ -2122,13 +2122,32 @@ body:has(.app-shell--fixed) {
   border-radius: 7px;
   box-shadow: none;
 }
-#root:has(> .app-shell--fixed) > .account-panel {
+#root:has(> .app-shell--fixed) > section.account-panel {
   grid-row: 2;
   width: min(760px, calc(100% - 20px));
   max-height: min(34dvh, 280px);
   margin: 6px auto;
   overflow: auto;
   overscroll-behavior: contain;
+}
+dialog.account-panel {
+  position: fixed;
+  inset: 0;
+  width: min(540px, calc(100% - 24px));
+  max-height: calc(100dvh - 32px);
+  margin: auto;
+  color: inherit;
+  overflow: auto;
+  overflow-wrap: anywhere;
+  overscroll-behavior: contain;
+}
+dialog.account-panel::backdrop {
+  background: rgb(0 0 0 / 65%);
+  backdrop-filter: blur(4px);
+}
+dialog.account-panel input {
+  min-width: 0;
+  max-width: 100%;
 }
 .app-shell--fixed {
   display: grid;
