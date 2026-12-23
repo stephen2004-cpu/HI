@@ -29,3 +29,20 @@ test('guest timer remains usable and account import cannot happen without login'
     .poll(() => savedHistory(page), { timeout: 6000 })
     .toMatchObject([{ status: 'completed' }]);
 });
+
+test('Life Map sign-in leaves the map in place and fits the viewport', async ({ page, isMobile }) => {
+  if (!isMobile) await page.setViewportSize({ width: 1366, height: 650 });
+  await page.goto('/#Life%20Map');
+  const toolbar = page.locator('.life-map-toolbar').first();
+  await expect(toolbar).toBeVisible();
+  const top = await toolbar.evaluate(el => el.getBoundingClientRect().top);
+  await page.getByRole('button', { name: 'Đăng nhập / Đăng ký' }).click();
+  const panel = page.locator('.account-login');
+  await expect(panel).toBeInViewport({ ratio: 0.99 });
+  await expect(panel.getByLabel('Mật khẩu', { exact: true })).toBeInViewport();
+  await expect(panel.getByText('Đăng nhập bằng email')).toBeInViewport();
+  expect(await toolbar.evaluate(el => el.getBoundingClientRect().top)).toBe(top);
+  await page.keyboard.press('Escape');
+  await expect(panel).toBeHidden();
+  await expect(toolbar).toBeInViewport();
+});

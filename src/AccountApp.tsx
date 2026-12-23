@@ -41,8 +41,22 @@ export default function AccountApp() {
     [consent, setConsent] = useState(false);
   const [importFile, setImportFile] = useState<Workspace | null>(null),
     [fileName, setFileName] = useState('');
+  const loginPanel = useRef<HTMLElement>(null);
+  const accountToggle = useRef<HTMLButtonElement>(null);
   const engine = useRef<WorkspaceSync | null>(null),
     id = session?.user.id ?? null;
+  useEffect(() => {
+    if (!open || id) return;
+    loginPanel.current?.focus({ preventScroll: true });
+    const escape = (event: KeyboardEvent) => {
+      if (event.key !== 'Escape') return;
+      event.stopPropagation();
+      setOpen(false);
+      accountToggle.current?.focus({ preventScroll: true });
+    };
+    window.addEventListener('keydown', escape, true);
+    return () => window.removeEventListener('keydown', escape, true);
+  }, [open, id]);
   useEffect(() => {
     setImportFile(null);
     setFileName('');
@@ -220,7 +234,7 @@ export default function AccountApp() {
         <span>
           {id ? `Tài khoản: ${session?.user.email}` : 'Đang dùng chế độ khách'}
         </span>
-        <button className="button outline" onClick={() => setOpen(!open)}>
+        <button ref={accountToggle} aria-expanded={open} className="button outline" onClick={() => setOpen(!open)}>
           {id ? 'Tài khoản & đồng bộ' : 'Đăng nhập / Đăng ký'}
         </button>
         {id && (
@@ -230,7 +244,12 @@ export default function AccountApp() {
         )}
       </div>
       {open && (
-        <section className="account-panel" aria-label="Tài khoản Supabase">
+        <section
+          ref={loginPanel}
+          tabIndex={-1}
+          className={id ? 'account-panel' : 'account-panel account-login'}
+          aria-label="Tài khoản Supabase"
+        >
           <button className="text-button" onClick={() => setOpen(false)}>
             Đóng tài khoản
           </button>

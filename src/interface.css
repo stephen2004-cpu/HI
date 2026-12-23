@@ -2480,3 +2480,33 @@ body:has(.app-shell--fixed) {
   border-radius: 10px;
   padding: 10px;
 }
+
+/* Keep guest sign-in out of the workspace grid, including on short screens. */
+#root > section.account-panel.account-login {
+  position: fixed;
+  inset: 0;
+  z-index: 2000;
+  grid-row: auto;
+  margin: auto;
+  width: min(520px, calc(100% - 24px));
+  height: fit-content;
+  max-height: calc(100dvh - 24px);
+  padding: clamp(14px, 2.5dvh, 24px);
+  overflow: auto;
+  overscroll-behavior: contain;
+  overflow-wrap: anywhere;
+  box-shadow: 0 12px 48px #0009, 0 0 0 100vmax #0008;
+}
+#root .account-login h2,
+#root .account-login p {
+  margin: 8px 0;
+  line-height: 1.4;
+}
+#root .account-login form {
+  margin-block: 10px;
+  gap: 10px;
+}
+#root .account-login input {
+  min-width: 0;
+  width: 100%;
+}
