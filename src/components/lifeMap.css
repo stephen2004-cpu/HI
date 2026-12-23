@@ -800,3 +800,21 @@
     min-height: min(155px, 25dvh);
   }
 }
+
+.life-map-parent {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding-inline: 6px;
+  color: #e8dfcd;
+  font-size: 12px;
+}
+.life-map-parent select {
+  max-width: min(190px, 50vw);
+  padding: 6px;
+  background: #2e2719;
+  color: #f6d48b;
+  border: 1px solid #695533;
+  border-radius: 6px;
+  font: inherit;
+}

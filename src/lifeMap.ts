@@ -413,3 +413,72 @@ export function clipboardMapImages(data: DataTransfer) {
     return file ? [file] : [];
   });
 }
+
+// Reverse only the path to the old root, preserving every side branch.
+export function setMapRoot(board: LifeMap, id: string): LifeMap {
+  const nodes = new Map(board.nodes.map((node) => [node.id, node]));
+  let current = nodes.get(id);
+  if (!current?.parent || current.image) return board;
+  const parents = new Map<string, string | undefined>();
+  let parent: string | undefined;
+  while (current && !parents.has(current.id)) {
+    parents.set(current.id, parent);
+    parent = current.id;
+    current = current.parent ? nodes.get(current.parent) : undefined;
+  }
+  return {
+    ...board,
+    nodes: board.nodes.map((node) =>
+      parents.has(node.id)
+        ? { ...node, parent: parents.get(node.id), collapsed: false }
+        : node,
+    ),
+  };
+}
+
+export function mapParentOptions(nodes: MapNode[], id: string) {
+  const children = new Map<string, string[]>();
+  for (const node of nodes) {
+    if (!node.parent) continue;
+    if (!children.has(node.parent)) children.set(node.parent, []);
+    children.get(node.parent)!.push(node.id);
+  }
+  const excluded = new Set([id]);
+  for (const key of excluded)
+    for (const child of children.get(key) ?? []) excluded.add(child);
+  return nodes.filter((node) => !node.image && !excluded.has(node.id));
+}
+
+export function changeMapParent(board: LifeMap, id: string, parent?: string): LifeMap {
+  const child = board.nodes.find((node) => node.id === id);
+  if (!child || child.parent === parent) return board;
+  if (parent && !mapParentOptions(visibleMapNodes(board), id).some((n) => n.id === parent))
+    return board;
+  return {
+    ...board,
+    nodes: board.nodes.map((node) => {
+      if (node.id === id) return { ...node, parent };
+      if (node.id === parent) return { ...node, collapsed: false };
+      return node;
+    }),
+    links: board.links.filter(({ from, to }) =>
+      !(from === id && to === parent || from === parent && to === id)),
+  };
+}
+
+// Derive headings from the tree so undo and branch moves update descendants too.
+export function mapHeadingLevels(nodes: MapNode[]) {
+  const byId = new Map(nodes.map((node) => [node.id, node]));
+  const levels = new Map<string, number>();
+  for (const node of nodes) {
+    const path = new Set<string>();
+    let cursor: MapNode | undefined = node;
+    while (cursor && !levels.has(cursor.id) && !path.has(cursor.id)) {
+      path.add(cursor.id);
+      cursor = cursor.parent ? byId.get(cursor.parent) : undefined;
+    }
+    let depth = cursor ? levels.get(cursor.id) ?? 0 : 0;
+    for (const id of [...path].reverse()) levels.set(id, ++depth);
+  }
+  return levels;
+}
