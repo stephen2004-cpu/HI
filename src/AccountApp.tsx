@@ -224,6 +224,7 @@ export default function AccountApp() {
       setBusy(false);
     }
   };
+  const timedOut = status === 'error' && syncMessage.includes('phản hồi quá lâu');
   return (
     <>
       <div className="account-bar">
@@ -238,6 +239,7 @@ export default function AccountApp() {
             {!online ? (readyScope === id ? 'Ngoại tuyến · Đã lưu trên thiết bị' : 'Ngoại tuyến')
               : status === 'pending' ? 'Đã lưu trên thiết bị'
               : status === 'loading' ? 'Đang đồng bộ…'
+              : timedOut ? 'Đồng bộ chậm · Sẽ tự thử lại'
               : status === 'error' ? `Lỗi đồng bộ · ${syncMessage}`
               : status === 'synced' ? 'Đã đồng bộ' : syncMessage}
           </span>
@@ -254,7 +256,7 @@ export default function AccountApp() {
               <p>
                 User ID: <code>{id}</code>
               </p>
-              <p>{syncMessage}</p>
+              <p role={timedOut ? 'alert' : undefined}>{syncMessage}</p>
               <button
                 className="button outline"
                 disabled={busy || status === 'loading'}
@@ -278,7 +280,7 @@ export default function AccountApp() {
               >
                 Đăng xuất
               </button>
-              {['conflict', 'remote-waiting', 'error'].includes(status) && (
+              {!timedOut && ['conflict', 'remote-waiting', 'error'].includes(status) && (
                 <div role="alert">
                   <p>
                     Cần chọn bản dữ liệu. Bản bị thay thế sẽ được sao lưu cục bộ

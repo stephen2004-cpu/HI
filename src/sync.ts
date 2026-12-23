@@ -30,7 +30,14 @@ export type SyncStatus =
 export const SYNC_READ_TIMEOUT_MS = 12000;
 export const SYNC_WRITE_TIMEOUT_MS = 20000;
 export const SYNC_MAX_BACKOFF_MS = 60000;
-class SyncTimeoutError extends Error {}
+class SyncTimeoutError extends Error {
+  constructor(
+    readonly operation: string,
+    readonly seconds: number,
+  ) {
+    super('Sync request timed out');
+  }
+}
 
 type Preferences = Workspace['planner']['preferences'];
 
@@ -51,6 +58,8 @@ export class WorkspaceSync {
   private initializing = false;
   private requests = new Set<AbortController>();
   private failures = 0;
+  private timeoutFactor = 1;
+  private uncertainWrite?: { revision: number; fingerprint: string };
   private nextAutomaticAttempt = 0;
   private serverSnapshot:
     | { revision: number; fingerprint: string; payload: Workspace | null }
@@ -106,8 +115,10 @@ export class WorkspaceSync {
   }
   private async request<T>(
     work: (signal: AbortSignal) => Promise<T>,
+    operation: string,
     milliseconds = SYNC_READ_TIMEOUT_MS,
   ): Promise<T> {
+    const limit = Math.min(60000, milliseconds * this.timeoutFactor);
     const controller = new AbortController();
     this.requests.add(controller);
     let timeout: ReturnType<typeof setTimeout> | undefined;
@@ -119,9 +130,10 @@ export class WorkspaceSync {
           abort = () => reject(new Error('Request stopped'));
           controller.signal.addEventListener('abort', abort, { once: true });
           timeout = setTimeout(() => {
-            reject(new SyncTimeoutError('Sync request timed out'));
+            this.timeoutFactor = Math.min(4, this.timeoutFactor * 2);
+            reject(new SyncTimeoutError(operation, limit / 1000));
             controller.abort();
-          }, milliseconds);
+          }, limit);
         }),
       ]);
     } finally {
@@ -151,56 +163,54 @@ export class WorkspaceSync {
     );
   }
   private async remote() {
-    return this.request(async (signal) => {
-      const { data, error } = await this.rpc('lbd_read_workspace', signal);
-      if (signal.aborted || this.stopped) throw Error('Request stopped');
-      if (error) throw error;
-      if (
-        !data ||
-        !Number.isSafeInteger(data.revision) ||
-        data.revision < 0 ||
-        (data.payload !== null && !validWorkspace(data.payload))
+    const { data, error } = await this.request(
+      async (signal) => await this.rpc('lbd_read_workspace', signal),
+      'tải dữ liệu',
+    );
+    if (this.stopped) throw Error('Request stopped');
+    if (error) throw error;
+    if (
+      !data ||
+      !Number.isSafeInteger(data.revision) ||
+      data.revision < 0 ||
+      (data.payload !== null && !validWorkspace(data.payload))
+    )
+      throw Error('Dữ liệu máy chủ không hợp lệ hoặc khác phiên bản.');
+    if (
+      data.payload &&
+      [...data.payload.tasks.tasks, ...readWorkspace(this.id).tasks.tasks].some(
+        (t: Task) => t.repeat || t.repeatSeriesId || t.deletedAt !== undefined,
       )
-        throw Error('Dữ liệu máy chủ không hợp lệ hoặc khác phiên bản.');
-      if (
-        data.payload &&
-        [
-          ...data.payload.tasks.tasks,
-          ...readWorkspace(this.id).tasks.tasks,
-        ].some(
-          (t: Task) =>
-            t.repeat || t.repeatSeriesId || t.deletedAt !== undefined,
+    ) {
+      const markers = await this.request(
+        async (signal) => await this.rpc('lbd_read_task_deletions', signal),
+        'kiểm tra Task đã xóa',
+      );
+      if (this.stopped) throw Error('Request stopped');
+      if (markers.error) {
+        if (!['PGRST202', '42883'].includes(markers.error.code))
+          throw markers.error;
+      } else {
+        if (
+          !Array.isArray(markers.data) ||
+          !markers.data.every((t) => validTask(t) && t.deletedAt !== undefined)
         )
-      ) {
-        const markers = await this.rpc('lbd_read_task_deletions', signal);
-        if (signal.aborted || this.stopped) throw Error('Request stopped');
-        if (markers.error) {
-          if (!['PGRST202', '42883'].includes(markers.error.code))
-            throw markers.error;
-        } else {
-          if (
-            !Array.isArray(markers.data) ||
-            !markers.data.every(
-              (t) => validTask(t) && t.deletedAt !== undefined,
-            )
-          )
-            throw Error('Invalid server Task tombstones.');
-          data.payload.tasks.tasks = mergeTaskTombstones(
-            data.payload.tasks.tasks,
-            markers.data,
-          );
-        }
+          throw Error('Invalid server Task tombstones.');
+        data.payload.tasks.tasks = mergeTaskTombstones(
+          data.payload.tasks.tasks,
+          markers.data,
+        );
       }
-      if (!this.stopped) {
-        acknowledgeHabitDeletions(this.id, data.payload?.habits.habits ?? []);
-        this.serverSnapshot = {
-          revision: data.revision,
-          fingerprint: workspaceFingerprint(data.payload ?? emptyWorkspace()),
-          payload: data.payload,
-        };
-      }
-      return data as { revision: number; payload: Workspace | null };
-    });
+    }
+    if (!this.stopped) {
+      acknowledgeHabitDeletions(this.id, data.payload?.habits.habits ?? []);
+      this.serverSnapshot = {
+        revision: data.revision,
+        fingerprint: workspaceFingerprint(data.payload ?? emptyWorkspace()),
+        payload: data.payload,
+      };
+    }
+    return data as { revision: number; payload: Workspace | null };
   }
   private acknowledgeUnchanged(): boolean {
     const meta = readMeta(this.id);
@@ -361,11 +371,25 @@ export class WorkspaceSync {
     try {
       recoverIncoming(this.id);
       let meta = readMeta(this.id);
-      if (meta.dirty && !this.serverSnapshot) {
+      if (meta.dirty && (!this.serverSnapshot || this.uncertainWrite)) {
         // Never queue a blind write after startup failed to read the server.
-        await this.remote();
+        const latest = await this.remote();
         if (this.stopped) return;
         meta = readMeta(this.id);
+        // A response can be lost after commit. Advance the base only for the
+        // exact snapshot sent, preserving edits made while waiting.
+        const sent = this.uncertainWrite;
+        if (
+          sent &&
+          meta.dirty &&
+          meta.revision === sent.revision &&
+          latest.revision === sent.revision + 1 &&
+          this.serverSnapshot?.fingerprint === sent.fingerprint
+        ) {
+          meta = { revision: latest.revision, dirty: true };
+          writeMeta(this.id, meta);
+        }
+        this.uncertainWrite = undefined;
       }
       if (meta.dirty) {
         if (this.acknowledgeUnchanged()) return;
@@ -375,15 +399,21 @@ export class WorkspaceSync {
         const hasDeletions =
           snapshot.habits.habits.some((h) => h.deletedAt !== undefined) ||
           snapshot.tasks.tasks.some((t) => t.deletedAt !== undefined);
+        this.uncertainWrite = {
+          revision: meta.revision,
+          fingerprint: serialized,
+        };
         const { data, error } = await this.request(
           async (signal) =>
             await this.rpc('lbd_commit_workspace', signal, {
               expected_revision: meta.revision,
               payload: snapshot,
             }),
+          'gửi dữ liệu',
           SYNC_WRITE_TIMEOUT_MS,
         );
         if (this.stopped) return;
+        if (!error || error.code === '40001') this.uncertainWrite = undefined;
         if (error) {
           if (error.code === '40001') {
             const latest = await this.remote();
@@ -499,7 +529,7 @@ export class WorkspaceSync {
       this.notify(
         'error',
         error instanceof SyncTimeoutError
-          ? 'Máy chủ phản hồi quá lâu. Dữ liệu chờ gửi vẫn còn trên thiết bị; hãy thử đồng bộ lại.'
+          ? `Máy chủ phản hồi quá lâu khi ${error.operation} (${error.seconds} giây). ${readMeta(this.id).dirty ? 'Thay đổi trên máy đang chờ đồng bộ.' : 'Chưa kiểm tra được bản mới.'} Ứng dụng sẽ tự thử lại.`
           : 'Chưa đồng bộ được. Dữ liệu chờ gửi vẫn còn trên thiết bị; thử lại khi có mạng.',
       );
     } finally {

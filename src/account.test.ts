@@ -743,3 +743,75 @@ it('holds incoming data while a Task scope choice is open even after input loses
   expect(e.status).toBe('synced');
   e.stop();
 });
+
+it('automatically recovers a slow read that exceeds the first deadline', async () => {
+  vi.useFakeTimers();
+  const rpc = vi.fn(
+    () =>
+      new Promise((resolve) =>
+        setTimeout(
+          () =>
+            resolve({
+              data: { revision: 2, payload: emptyWorkspace() },
+              error: null,
+            }),
+          SYNC_READ_TIMEOUT_MS + 1000,
+        ),
+      ),
+  );
+  const engine = new WorkspaceSync(
+    { rpc } as unknown as SupabaseClient,
+    'a',
+    vi.fn(),
+  );
+  const startup = engine.start();
+  await vi.advanceTimersByTimeAsync(SYNC_READ_TIMEOUT_MS);
+  await startup;
+  expect(engine.status).toBe('error');
+  await vi.advanceTimersByTimeAsync(6000 + SYNC_READ_TIMEOUT_MS + 1000);
+  expect(engine.status).toBe('synced');
+  expect(readMeta('a').revision).toBe(2);
+  engine.stop();
+});
+
+it('checks a lost commit response before sending later edits against the confirmed revision', async () => {
+  vi.useFakeTimers();
+  let server = emptyWorkspace();
+  const local = emptyWorkspace();
+  local.timer.settings.name = 'First';
+  storeWorkspace('a', local);
+  writeMeta('a', { revision: 1, dirty: true });
+  const writes: number[] = [];
+  const rpc = vi.fn(
+    async (
+      name: string,
+      args: { expected_revision: number; payload: typeof local },
+    ) => {
+      if (name === 'lbd_read_workspace')
+        return {
+          data: { revision: 1 + writes.length, payload: server },
+          error: null,
+        };
+      writes.push(args.expected_revision);
+      server = args.payload;
+      if (writes.length === 1) return new Promise(() => {});
+      return { data: 3, error: null };
+    },
+  );
+  const engine = new WorkspaceSync(
+    { rpc } as unknown as SupabaseClient,
+    'a',
+    vi.fn(),
+  );
+  await engine.start();
+  const sending = engine.tick();
+  await vi.advanceTimersByTimeAsync(SYNC_WRITE_TIMEOUT_MS);
+  await sending;
+  local.timer.settings.name = 'Second';
+  storeWorkspace('a', local);
+  await engine.retry();
+  expect(writes).toEqual([1, 2]);
+  expect(server.timer.settings.name).toBe('Second');
+  expect(readMeta('a')).toEqual({ revision: 3, dirty: false });
+  engine.stop();
+});
