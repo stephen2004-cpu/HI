@@ -288,3 +288,32 @@ test('step notes persist independently and support editing and deletion', async 
   await expect(notes).toHaveCount(1);
   expect((await saved(page)).checklist[0].documents[0].note).toBe('Đã sửa');
 });
+
+test('groups preserve legacy steps, progress and collapse after reload', async ({
+  page,
+}) => {
+  await setup(page);
+  page.once('dialog', (d) => d.accept('Báo cáo'));
+  await page.getByText('Thêm đầu việc', { exact: true }).click();
+  await page.getByLabel('Nội dung bước 4').fill('Viết bài');
+  await page.getByLabel('Kéo sắp xếp bước 3').press('Alt+ArrowDown');
+  const group = page.locator('.work-group').filter({ hasText: 'Báo cáo' });
+  await expect(group.locator('.checklist-step')).toHaveCount(2);
+  await group.locator('.work-title').click();
+  await expect(group.locator('.work-body')).toBeHidden();
+  await page.reload();
+  await page
+    .locator('.task-card')
+    .getByRole('button', { name: 'Sửa', exact: true })
+    .click();
+  await expect(group.locator('.work-title')).toHaveAttribute(
+    'aria-expanded',
+    'false',
+  );
+  await page.getByText('Thu gọn tất cả').click();
+  await page.getByText('Mở rộng tất cả').click();
+  await expect(group.locator('input:not([type])').first()).toHaveValue(
+    'Bước 3',
+  );
+  await expect(page.locator('.checklist-progress')).toContainText('1/4');
+});

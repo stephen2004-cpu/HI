@@ -18,6 +18,7 @@ export type ChecklistStep = {
   id: string;
   text: string;
   done: boolean;
+  group?: { id: string; name: string };
   documents?: StepDocument[];
 };
 export function checklistProgress(steps: ChecklistStep[] = []) {
@@ -36,6 +37,11 @@ export function validChecklist(steps: unknown): steps is ChecklistStep[] {
         typeof s.id === 'string' &&
         typeof s.text === 'string' &&
         typeof s.done === 'boolean' &&
+        (s.group === undefined ||
+          (s.group &&
+            typeof s.group.id === 'string' &&
+            s.group.id.length > 0 &&
+            typeof s.group.name === 'string')) &&
         (s.documents === undefined ||
           (Array.isArray(s.documents) &&
             s.documents.every(validStepDocument) &&

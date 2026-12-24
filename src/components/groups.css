@@ -1,0 +1,115 @@
+.checklist .work-tools,
+.work-heading,
+.checklist .work-group button.work-title,
+.checklist .work-tools button,
+.checklist button.work-add {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.work-tools {
+  flex-wrap: wrap;
+  justify-content: space-between;
+}
+.checklist :is(.work-tools, .work-group) button:not(.checklist-step button) {
+  background: transparent;
+  color: inherit;
+  border: 0;
+  cursor: pointer;
+  padding: 6px;
+  min-height: 36px;
+}
+.checklist .work-tools button:first-child {
+  border: 1px solid var(--gold);
+  border-radius: 10px;
+  padding-inline: 12px;
+}
+.checklist .work-tools button,
+.checklist .work-group button.work-add {
+  color: var(--gold);
+  font-size: 14px;
+}
+.checklist .work-group {
+  border: 1px solid #ffffff38;
+  border-radius: 14px;
+  min-width: 0;
+  margin: 4px 0;
+  background: #101112;
+}
+.work-group.expanded {
+  border-color: var(--gold);
+}
+.work-heading {
+  padding: 4px 8px;
+  border-radius: 13px;
+  gap: 2px;
+}
+.expanded .work-heading,
+.work-heading.targeted {
+  background: #e7b6561a;
+}
+.work-heading.targeted {
+  outline: 1px solid var(--gold);
+}
+.work-title {
+  flex: 1;
+  min-width: 0;
+  text-align: left;
+}
+.work-title strong {
+  flex: 1;
+  overflow-wrap: anywhere;
+}
+.work-title svg {
+  flex: none;
+}
+.work-heading .checklist-grip {
+  color: #aaa !important;
+}
+.work-actions {
+  position: relative;
+}
+.work-actions > div {
+  position: absolute;
+  right: 0;
+  top: 100%;
+  z-index: 40;
+  background: #232323;
+  border: 1px solid #555;
+  border-radius: 10px;
+  padding: 6px;
+  display: grid;
+  min-width: 150px;
+}
+.work-actions > div button {
+  text-align: left;
+}
+.work-actions > div button:last-child {
+  color: #ff998e !important;
+}
+.work-group button:hover {
+  filter: brightness(1.25);
+  background-color: #ffffff10 !important;
+}
+.work-body {
+  padding: 6px 12px;
+}
+.work-body .checklist-step {
+  border-bottom: 1px solid #ffffff14;
+  margin-bottom: 5px;
+}
+.work-body .checklist-row input:checked + input {
+  text-decoration: line-through;
+  opacity: 0.65;
+}
+@media (max-width: 600px) {
+  .work-body {
+    padding: 4px;
+  }
+  .work-heading {
+    padding: 3px;
+  }
+  .work-title {
+    font-size: 14px;
+  }
+}
