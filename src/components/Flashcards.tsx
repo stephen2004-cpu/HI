@@ -520,13 +520,26 @@ export default function Flashcards({
       </section>
     );
 
+  const creating =
+    editor && !library.cards.some((card) => card.id === editor.id);
   if (editor)
     return (
       <section className="flash-lab" aria-label="Trình sửa thẻ">
         <form
           onSubmit={(event) => {
             event.preventDefault();
-            saveCard();
+            saveCard(!!creating);
+          }}
+          onKeyDown={(event) => {
+            if (
+              event.target instanceof HTMLTextAreaElement &&
+              event.key === 'Enter' &&
+              (event.metaKey || event.ctrlKey) &&
+              !event.nativeEvent.isComposing
+            ) {
+              event.preventDefault();
+              if (!event.repeat) event.currentTarget.requestSubmit();
+            }
           }}
           data-workspace-editing="true"
         >
@@ -542,29 +555,31 @@ export default function Flashcards({
             >
               <ArrowLeft size={17} /> Quay lại
             </button>
-            <h1>
-              {library.cards.some((card) => card.id === editor.id)
-                ? 'Chỉnh sửa thẻ'
-                : 'Tạo Flashcard'}
-            </h1>
+            <h1>{creating ? 'Tạo Flashcard' : 'Chỉnh sửa thẻ'}</h1>
             <div className="flash-actions">
               <button
                 type="button"
                 className="flash-button"
                 disabled={!!working}
-                onClick={() => saveCard(true)}
+                onClick={() => saveCard(!creating)}
               >
-                <Plus size={16} /> Lưu và thêm tiếp
+                {creating ? 'Lưu và đóng' : 'Lưu và thêm tiếp'}
               </button>
               <button
                 type="submit"
                 className="flash-button flash-gold"
                 disabled={!!working}
               >
-                Lưu thẻ
+                {creating ? 'Lưu thẻ và thêm tiếp' : 'Lưu thẻ'}
               </button>
             </div>
           </header>
+          {creating && (
+            <p role="status">
+              {deckCards.length} thẻ trong bộ · Nhấn ⌘ Enter hoặc Ctrl Enter để
+              lưu và nhập thẻ tiếp theo.
+            </p>
+          )}
           {error && (
             <p className="flash-error" role="alert">
               {error}
@@ -943,7 +958,7 @@ export default function Flashcards({
                   className="flash-button flash-gold"
                   onClick={() => editCard()}
                 >
-                  <Plus size={17} /> Thêm thẻ
+                  <Plus size={17} /> Thêm thẻ liên tiếp
                 </button>
               </div>
               <div className="flash-actions flash-deck-tools">

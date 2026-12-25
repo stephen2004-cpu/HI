@@ -356,6 +356,8 @@
   align-items: start;
 }
 .flash-editor-list {
+  max-height: 60vh;
+  overflow-y: auto;
   display: grid;
   gap: 6px;
 }
@@ -552,6 +554,7 @@
     grid-template-columns: minmax(0, 1.45fr) minmax(130px, 1fr);
   }
   .flash-editor-list {
+    max-height: 120px;
     grid-column: 1 / -1;
     grid-template-columns: repeat(auto-fill, minmax(min(100%, 130px), 1fr));
   }

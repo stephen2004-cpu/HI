@@ -36,7 +36,7 @@ test('creates a formatted card with an image and saves real SM-2 review after re
   await expect(page.getByAltText('Ảnh Back (Mặt sau)')).toBeVisible();
   await page.getByRole('button', { name: 'Xem mặt sau' }).click();
   await expect(page.getByAltText('Hình minh họa mặt sau')).toBeVisible();
-  await page.getByRole('button', { name: 'Lưu thẻ' }).click();
+  await page.getByRole('button', { name: 'Lưu và đóng' }).click();
   await page.getByRole('button', { name: /Bắt đầu ôn tập/ }).click();
   await expect(
     page.getByRole('button', { name: 'Nhớ 1 ngày', exact: true }),
@@ -145,7 +145,7 @@ test('edits and deletes cards and Decks by ID while preserving review history', 
   await page
     .getByRole('textbox', { name: 'Back (Mặt sau)', exact: true })
     .fill('Đáp án');
-  await page.getByRole('button', { name: 'Lưu thẻ' }).click();
+  await page.getByRole('button', { name: 'Lưu và đóng' }).click();
   await page
     .getByRole('button', { name: 'Sửa thẻ Câu hỏi', exact: true })
     .click();
@@ -178,14 +178,15 @@ test('saves consecutive cards in the same deck', async ({ page }) => {
   await page.getByRole('button', { name: 'Thêm thẻ' }).click();
   const front = page.getByRole('textbox', { name: 'Front (Mặt trước)' });
   const back = page.getByRole('textbox', { name: 'Back (Mặt sau)' });
-  const next = page.getByRole('button', { name: 'Lưu và thêm tiếp' });
-  for (const word of ['one', 'two']) {
+  const next = page.getByRole('button', { name: 'Lưu thẻ và thêm tiếp' });
+  for (const word of ['one', 'two', 'three']) {
     await front.fill(word);
     await next.click();
     await expect(front).toHaveValue(word);
     await back.fill(word.toUpperCase());
     await page.getByRole('button', { name: 'Xem mặt sau' }).click();
-    await next.click();
+    if (word === 'one') await next.click();
+    else await back.press(word === 'two' ? 'Meta+Enter' : 'Control+Enter');
     await expect(front).toBeFocused();
     await expect(front).toHaveValue('');
     await expect(back).toHaveValue('');
@@ -193,5 +194,5 @@ test('saves consecutive cards in the same deck', async ({ page }) => {
       page.getByRole('button', { name: word, exact: true }),
     ).toBeVisible();
   }
-  await expect(page.locator('.flash-editor-list button')).toHaveCount(3);
+  await expect(page.locator('.flash-editor-list button')).toHaveCount(4);
 });
