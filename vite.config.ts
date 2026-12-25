@@ -17,14 +17,18 @@ export default defineConfig(({ mode }) => {
       );
   }
   if (process.env.VERCEL_ENV === 'preview') {
-    const config = publicSupabaseConfig({ ...process.env, ...env });
+    let config = publicSupabaseConfig({ ...process.env, ...env });
     if (
       !config &&
       process.env.VERCEL_GIT_COMMIT_REF === 'preview/life-map-collapse'
-    )
-      throw Error(
-        'Missing valid public Supabase configuration for Vercel Preview. Set VITE_SUPABASE_URL and VITE_SUPABASE_PUBLISHABLE_KEY for this branch.',
-      );
+    ) {
+      // Public browser defaults for the LBD Focus preview only.
+      config = publicSupabaseConfig({
+        VITE_SUPABASE_URL: 'https://vsfoytltixprwluxajyi.supabase.co',
+        VITE_SUPABASE_PUBLISHABLE_KEY:
+          'sb_publishable_g_ADKq4Y3l51Ko0UWQeICg_udvkoFFD',
+      });
+    }
     if (config) {
       process.env.VITE_SUPABASE_URL = config.url;
       process.env.VITE_SUPABASE_PUBLISHABLE_KEY = config.key;
