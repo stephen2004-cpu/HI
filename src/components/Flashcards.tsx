@@ -80,12 +80,14 @@ function Side({ side, name }: { side: FlashSide; name: string }) {
 }
 
 function SideEditor({
+  autoFocus,
   name,
   side,
   change,
   error,
   setWorking,
 }: {
+  autoFocus: boolean;
   name: string;
   side: FlashSide;
   change: (side: FlashSide) => void;
@@ -163,6 +165,7 @@ function SideEditor({
         </label>
       </div>
       <textarea
+        autoFocus={autoFocus}
         aria-label={name}
         ref={input}
         value={side.text}
@@ -339,8 +342,7 @@ export default function Flashcards({
       card ?? { id: uid(), deckId: deck.id, front: blank(), back: blank() },
     );
   }
-  function saveCard(event: FormEvent) {
-    event.preventDefault();
+  function saveCard(continueAdding = false) {
     if (!editor || working) return;
     const card = {
       ...editor,
@@ -381,6 +383,10 @@ export default function Flashcards({
         };
       })
     ) {
+      if (continueAdding) {
+        editCard();
+        return;
+      }
       setEditor(undefined);
       setNotice('Đã lưu thẻ.');
     }
@@ -517,7 +523,13 @@ export default function Flashcards({
   if (editor)
     return (
       <section className="flash-lab" aria-label="Trình sửa thẻ">
-        <form onSubmit={saveCard} data-workspace-editing="true">
+        <form
+          onSubmit={(event) => {
+            event.preventDefault();
+            saveCard();
+          }}
+          data-workspace-editing="true"
+        >
           <header className="flash-heading">
             <button
               className="flash-button"
@@ -535,9 +547,23 @@ export default function Flashcards({
                 ? 'Chỉnh sửa thẻ'
                 : 'Tạo Flashcard'}
             </h1>
-            <button className="flash-button flash-gold" disabled={!!working}>
-              Lưu thẻ
-            </button>
+            <div className="flash-actions">
+              <button
+                type="button"
+                className="flash-button"
+                disabled={!!working}
+                onClick={() => saveCard(true)}
+              >
+                <Plus size={16} /> Lưu và thêm tiếp
+              </button>
+              <button
+                type="submit"
+                className="flash-button flash-gold"
+                disabled={!!working}
+              >
+                Lưu thẻ
+              </button>
+            </div>
           </header>
           {error && (
             <p className="flash-error" role="alert">
@@ -572,6 +598,7 @@ export default function Flashcards({
             <div className="flash-editor-sides">
               {(['front', 'back'] as const).map((key) => (
                 <SideEditor
+                  autoFocus={key === 'front'}
                   key={`${editor.id}:${key}`}
                   name={
                     key === 'front' ? 'Front (Mặt trước)' : 'Back (Mặt sau)'

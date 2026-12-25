@@ -172,3 +172,26 @@ test('edits and deletes cards and Decks by ID while preserving review history', 
   await page.getByRole('button', { name: 'Lịch sử ôn' }).click();
   await expect(page.getByText('Deck đã xóa', { exact: true })).toBeVisible();
 });
+
+test('saves consecutive cards in the same deck', async ({ page }) => {
+  await deck(page, 'Liên tục');
+  await page.getByRole('button', { name: 'Thêm thẻ' }).click();
+  const front = page.getByRole('textbox', { name: 'Front (Mặt trước)' });
+  const back = page.getByRole('textbox', { name: 'Back (Mặt sau)' });
+  const next = page.getByRole('button', { name: 'Lưu và thêm tiếp' });
+  for (const word of ['one', 'two']) {
+    await front.fill(word);
+    await next.click();
+    await expect(front).toHaveValue(word);
+    await back.fill(word.toUpperCase());
+    await page.getByRole('button', { name: 'Xem mặt sau' }).click();
+    await next.click();
+    await expect(front).toBeFocused();
+    await expect(front).toHaveValue('');
+    await expect(back).toHaveValue('');
+    await expect(
+      page.getByRole('button', { name: word, exact: true }),
+    ).toBeVisible();
+  }
+  await expect(page.locator('.flash-editor-list button')).toHaveCount(3);
+});

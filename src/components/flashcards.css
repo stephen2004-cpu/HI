@@ -34,6 +34,9 @@
   gap: 8px;
   overflow-wrap: anywhere;
 }
+.flash-lab form > .flash-heading {
+  flex-wrap: wrap;
+}
 .flash-lab .flash-heading {
   display: flex;
   gap: 10px;
