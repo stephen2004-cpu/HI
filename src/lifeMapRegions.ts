@@ -1,5 +1,6 @@
 import {
   mapBounds,
+  mapBranchVisibility,
   nodeSize,
   type LifeMap,
   type MapPoint,
@@ -73,6 +74,7 @@ export function assignMapRegions(
 ) {
   if (!board.regions?.length) return board;
   const ids = new Set(nodeIds);
+  const { regions } = mapBranchVisibility(board);
   const owners = new Map<string, MapRegion>();
   const kept = new Map(
     board.regions.map((region) => [
@@ -93,7 +95,7 @@ export function assignMapRegions(
     const previous = owners.get(node.id);
     const target =
       (previous && regionAt([previous], point)) ??
-      regionAt(board.regions, point);
+      regionAt(regions, point);
     if (target) kept.get(target.id)?.push(node.id);
   }
   return {

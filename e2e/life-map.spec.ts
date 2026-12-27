@@ -656,3 +656,29 @@ test('collapses and restores a linked image with its ancestor after reload', asy
   await expect(image).toHaveCount(0);
   await expect(thinking).toBeVisible();
 });
+
+test('restores the same group frame after collapsing and reloading', async ({ page }) => {
+  await page.goto('/#Life%20Map');
+  const canvas = page.getByRole('region', { name: 'Bản đồ cuộc sống' });
+  const child = canvas.getByRole('button', { name: 'Tư duy', exact: true });
+  await expect(child).toBeVisible();
+  await page.getByRole('button', { name: 'Vừa màn hình', exact: true }).click();
+  await page.getByRole('button', { name: 'Tạo vùng', exact: true }).click();
+  const box = (await child.boundingBox())!;
+  await page.mouse.move(box.x - 6, box.y - 6);
+  await page.mouse.down();
+  await page.mouse.move(box.x + box.width + 6, box.y + box.height + 6, { steps: 8 });
+  await page.mouse.up();
+  const frame = canvas.locator('[data-region-id]');
+  await expect(frame).toHaveCount(1);
+  await page.keyboard.press('Escape');
+  const geometry = await frame.getAttribute('style');
+  await canvas.getByRole('button', { name: 'Thu gọn nhánh Kiến thức' }).click();
+  await expect(frame).toHaveCount(0);
+  await page.reload();
+  const expand = canvas.getByRole('button', { name: 'Mở nhánh Kiến thức' });
+  await expect(expand).toBeVisible();
+  await expect(frame).toHaveCount(0);
+  await expand.click();
+  await expect(frame).toHaveAttribute('style', geometry!);
+});

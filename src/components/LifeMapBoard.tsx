@@ -45,7 +45,6 @@ import {
   changeMapParent,
   mapParentOptions,
   mapHeadingLevels,
-  visibleMapNodes,
   zoomMap,
   type LifeMap as MapData,
   type MapCamera,
@@ -219,7 +218,10 @@ export default function LifeMapBoard({
       : { ...node, textSize: { ...size, height } };
   };
   const snapTarget = visible.find((node) => node.id === moving?.target);
-  const regions = board?.regions ?? noRegions;
+  const regions = branches?.regions ?? noRegions;
+  const alternateRegions = new Set(
+    board?.regions?.filter((_, index) => index % 2 === 1).map((r) => r.id),
+  );
   const draggingRegion = regions.find(
     (region) => region.id === regionMovement?.id,
   );
@@ -285,7 +287,7 @@ export default function LifeMapBoard({
   const activeRegion = regions.find((region) => region.id === selectedRegion);
   const selectedLink = [
     ...(board?.links ?? []),
-    ...(board?.regionLinks ?? []),
+    ...(branches?.regionLinks ?? []),
   ].find((link) => sameMapLink(linkSelection, link));
 
   useEffect(() => {
@@ -303,20 +305,20 @@ export default function LifeMapBoard({
         const next = await updateLifeMap(scope, update, images);
         if (mounted.current) {
           setHistory(next);
-          const shown = new Set(
-            visibleMapNodes(next.board).map((node) => node.id),
-          );
+          const { visible, regionIds } = mapBranchVisibility(next.board);
+          const shown = new Set(visible.map((node) => node.id));
           setSelected((current) => current.filter((id) => shown.has(id)));
           setEditing((current) => (shown.has(current) ? current : ''));
-          setSelectedRegion((current) =>
-            next.board.regions?.some((region) => region.id === current)
-              ? current
-              : '',
-          );
-          setEditingRegion((current) =>
-            next.board.regions?.some((region) => region.id === current)
-              ? current
-              : '',
+          const keepRegion = (id: string) => (regionIds.has(id) ? id : '');
+          setSelectedRegion(keepRegion);
+          setEditingRegion(keepRegion);
+          setRegionSource(keepRegion);
+          setLinkSelection((link) =>
+            link &&
+            ((shown.has(link.from) && shown.has(link.to)) ||
+              (regionIds.has(link.from) && regionIds.has(link.to)))
+              ? link
+              : null,
           );
           setError('');
           if (typeof update === 'string') setNotice('');
@@ -1339,11 +1341,11 @@ export default function LifeMapBoard({
                 transform: `translate(${camera.x}px, ${camera.y}px) scale(${camera.zoom})`,
               }}
             >
-              {paintedRegions.map((region, index) => (
+              {paintedRegions.map((region) => (
                 <LifeMapRegionCard
                   key={region.id}
                   region={region}
-                  alternate={index % 2 === 1}
+                  alternate={alternateRegions.has(region.id)}
                   selected={
                     selectedRegion === region.id || regionSource === region.id
                   }
@@ -1385,7 +1387,7 @@ export default function LifeMapBoard({
                   nodes={draft ? [...paintedLayout, draft] : paintedLayout}
                   links={board.links}
                   regions={paintedRegions}
-                  regionLinks={board.regionLinks}
+                  regionLinks={branches?.regionLinks}
                   regionPreview={regionPreview?.path}
                   selected={selectedLink}
                   onSelect={

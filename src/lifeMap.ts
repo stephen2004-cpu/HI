@@ -203,7 +203,19 @@ export function mapBranchVisibility(board: LifeMap) {
       }
     }
   }
+  // Membership follows the current parent graph, including shared images.
+  // Empty drawing regions are independent of branch visibility.
+  const regions = (board.regions ?? []).filter(
+    ({ nodeIds }) =>
+      !nodeIds.length || nodeIds.some((id) => byId.has(id) && !hidden.has(id)),
+  );
+  const regionIds = new Set(regions.map(({ id }) => id));
   return {
+    regions,
+    regionIds,
+    regionLinks: board.regionLinks?.filter(
+      ({ from, to }) => regionIds.has(from) && regionIds.has(to),
+    ),
     visible: board.nodes.filter((node) => !hidden.has(node.id)),
     parents: new Set(children.keys()),
   };

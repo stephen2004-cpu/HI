@@ -1,6 +1,8 @@
+import { addMapRegion, assignMapRegions } from './lifeMapRegions';
 import { expect, it } from 'vitest';
 import {
   changeMapParent,
+  mapBranchVisibility,
   mapHeadingLevels,
   setMapRoot,
   visibleMapNodes,
@@ -119,4 +121,57 @@ it('updates all four headings after rerooting and moving a branch', () => {
   expect(depths(changeMapParent(board, 'section', 'logic'))).toEqual([
     1, 2, 2, 3,
   ]);
+});
+
+it('follows branch membership across nested collapse, shared regions and reparenting', () => {
+  const a = node('a');
+  const b = node('b');
+  const child = node('child', 'a');
+  const leaf = node('leaf', 'child');
+  const photo = { ...node('photo'), image: { width: 90, height: 60 } };
+  let board: LifeMap = {
+    version: 1,
+    nodes: [a, b, child, leaf, photo, node('other', 'b')],
+    links: [{ from: 'photo', to: 'leaf' }],
+    regionLinks: [{ from: 'deep', to: 'mixed' }],
+  };
+  const rect = { x: 400, y: 500, width: 300, height: 240 };
+  for (const [id, members] of Object.entries({
+    mixed: ['child', 'other'],
+    deep: ['leaf'],
+    images: ['photo'],
+    empty: [],
+  })) board = addMapRegion(board, id, rect, members, undefined);
+
+  const original = structuredClone(board);
+  const view = () => mapBranchVisibility(board);
+  const ids = () => [...view().regionIds];
+  child.collapsed = true;
+  a.collapsed = true;
+  expect(ids()).toEqual(['mixed', 'empty']);
+  expect(view().regionLinks).toEqual([]);
+  b.collapsed = true;
+  expect(ids()).toEqual(['empty']);
+  delete a.collapsed;
+  expect(ids()).toEqual(['mixed', 'empty']);
+  delete child.collapsed;
+  delete b.collapsed;
+  expect(view().regions).toEqual(original.regions);
+  expect(view().regionLinks).toEqual(original.regionLinks);
+  expect(board).toEqual(original);
+
+  leaf.parent = 'b';
+  b.collapsed = true;
+  expect(ids()).toEqual(['mixed', 'empty']);
+  board.links.push({ from: 'a', to: 'photo' });
+  expect(ids()).toEqual(['mixed', 'images', 'empty']);
+});
+
+it('does not drop visible nodes into a hidden region', () => {
+  const board = addMapRegion({
+    version: 1,
+    nodes: [{ ...node('a'), collapsed: true }, node('child', 'a'), node('b')],
+    links: [],
+  }, 'hidden', { x: 0, y: 0, width: 200, height: 100 }, ['child'], undefined);
+  expect(assignMapRegions(board, ['b']).regions).toEqual(board.regions);
 });
