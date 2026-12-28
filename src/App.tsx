@@ -1,3 +1,4 @@
+import FloatingFocus from './components/FloatingFocus';
 import {useFalcon} from './useFalcon'
 import {enable, modes,estimate} from './falcon'
 import Celebration, { RewardContext, type Reward } from './components/Celebration';
@@ -19,6 +20,7 @@ import { lazy, Suspense, useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import {
   ArrowUpRight,
+  Timer,
   Bell,
   Menu,
   BookOpen,
@@ -488,6 +490,7 @@ export default function App() {
   const [storageError, setStorageError] = useState(false);
   const [confirmStop, setConfirmStop] = useState(false);
   const [notifications, setNotifications] = useState(false);
+  const [floating, setFloating] = useState(true);
   const [focus, setFocus] = useState(false);
   const panel = useRef<HTMLElement>(null);
   const lastSaved = useRef('');
@@ -1049,7 +1052,19 @@ export default function App() {
           </div>
         )}
       </div>
-      {!onLifeMap && focusReturn}
+      {!onLifeMap && !floating && focusReturn}
+      {run && floating && <FloatingFocus
+        clock={hh === '00' ? mm + ':' + ss : hh + ':' + mm + ':' + ss}
+        progress={progress}
+        paused={run.status === 'paused'}
+        toggle={pause}
+        hide={() => setFloating(false)}
+        goBack={() => {
+          if (screen === 'Focus') return;
+          if (document.fullscreenElement) void document.exitFullscreen();
+          navigate('Focus');
+        }}
+      />}
       {reward && createPortal(<Celebration key={reward.id} reward={reward} dismiss={setReward} silence={alarm ? silenceAlarm : undefined}/>,document.fullscreenElement ?? document.body)}
       <main ref={main}>
         <RewardContext.Provider value={setReward}>
@@ -1407,6 +1422,15 @@ export default function App() {
                           ? 'KHOẢNG THỜI GIAN CỦA BẠN'
                           : 'NHỊP HỌC CỦA BẠN'}
                     </span>
+                    <div style={{display:'flex',gap:4}}>
+                      <button type="button" className="icon-button"
+                        title="Đồng hồ nổi khi chạy Focus"
+                        aria-label={floating ? 'Tắt đồng hồ nổi' : 'Bật đồng hồ nổi'}
+                        aria-pressed={floating}
+                        style={{color:floating?'#ebc37e':undefined}}
+                        onClick={()=>setFloating(!floating)}>
+                        <Timer size={17} />
+                      </button>
                     <button
                       className="icon-button"
                       aria-label={
@@ -1416,6 +1440,7 @@ export default function App() {
                     >
                       {focus ? <X size={17} /> : <Maximize2 size={17} />}
                     </button>
+                    </div>
                   </div>
                   {(run?.taskId || selectedTask) && (
                     <div className="focus-landscape" aria-hidden="true">

@@ -1,0 +1,127 @@
+.float-focus {
+  position: fixed;
+  inset: auto;
+  z-index: 2147483647;
+  width: max-content;
+  padding: 0;
+  margin: 0;
+  border: 0;
+  overflow: visible;
+  background: transparent;
+  color: #fff1d3;
+  font:
+    500 14px/1.2 'Be Vietnam Pro',
+    sans-serif;
+  -webkit-user-select: none;
+  user-select: none;
+  -webkit-touch-callout: none;
+}
+.ff-pill,
+.ff-menu {
+  background: linear-gradient(135deg, #28241e, #131210 74%);
+  border: 1px solid #d9b26a;
+  box-shadow:
+    0 6px 22px #0005,
+    0 1px 4px #0004;
+}
+.ff-pill {
+  display: flex;
+  align-items: center;
+  border-radius: 99px;
+  touch-action: none;
+  padding: 0 2px;
+}
+.float-focus button {
+  display: grid;
+  place-items: center;
+  cursor: pointer;
+  color: inherit;
+  background: none;
+  border: 0;
+  padding: 0 7px;
+  height: 46px;
+  min-width: 32px;
+  margin: 0;
+  border-radius: 24px;
+  font: inherit;
+  touch-action: manipulation;
+}
+.ff-pill button {
+  touch-action: none;
+}
+.ff-pill button:last-child {
+  padding: 0 6px;
+  color: #d9b77d;
+}
+.float-focus button:hover,
+.float-focus button:focus-visible {
+  background: #ffe0a111;
+  color: #ffda87;
+}
+.float-focus .ff-time {
+  font:
+    650 19px/1 'Manrope',
+    sans-serif;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: 0.3px;
+  cursor: grab;
+  padding: 0 3px;
+}
+.float-focus .ff-time:active {
+  cursor: grabbing;
+}
+.ff-ring {
+  display: grid;
+  place-items: center;
+  position: relative;
+  width: 30px;
+  height: 30px;
+  border-radius: 50%;
+  color: #ffda87;
+}
+.ff-ring::before {
+  content: '';
+  position: absolute;
+  inset: 2.5px;
+  background: #221f19;
+  border-radius: 50%;
+}
+.ff-ring svg {
+  position: relative;
+}
+.float-focus[data-compact='true'] .ff-pill button {
+  height: 36px;
+  padding: 0 4px;
+  min-width: 26px;
+}
+.float-focus[data-compact='true'] .ff-time {
+  font-size: 15px;
+}
+.float-focus[data-compact='true'] .ff-ring {
+  width: 24px;
+  height: 24px;
+}
+.ff-menu {
+  position: absolute;
+  top: calc(100% + 7px);
+  left: 0;
+  border-radius: 16px;
+  padding: 5px;
+  width: 166px;
+}
+.float-focus[data-right='true'] .ff-menu {
+  right: 0;
+  left: auto;
+}
+.float-focus[data-up='true'] .ff-menu {
+  top: auto;
+  bottom: calc(100% + 7px);
+}
+.ff-menu button {
+  width: 100%;
+  justify-content: start;
+  padding: 0 12px;
+  height: 42px;
+  border-radius: 11px;
+  font-size: 13px;
+}
