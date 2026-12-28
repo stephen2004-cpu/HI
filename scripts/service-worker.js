@@ -36,3 +36,17 @@ self.addEventListener('fetch', (event) => {
       .then(async (cache) => (await cache.match(path)) ?? fetch(request)),
   );
 });
+
+// Only activate early after an explicit request from the same-origin update page.
+// Open tabs keep their in-memory edits. No client is reloaded by the worker.
+self.addEventListener('message', (event) => {
+  if (!event.source?.url) return;
+  const url = new URL(event.source.url);
+  if (
+    url.origin !== location.origin ||
+    url.pathname !== '/cap-nhat-iphone.html'
+  )
+    return;
+  if (event.data === 'lbd-activate') event.waitUntil(self.skipWaiting());
+  if (event.data === 'lbd-version') event.ports[0]?.postMessage(version);
+});

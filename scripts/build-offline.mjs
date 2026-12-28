@@ -7,7 +7,12 @@ const files = readdirSync('dist', { recursive: true, withFileTypes: true })
   .map((entry) =>
     (entry.parentPath + '/' + entry.name).replaceAll('\\', '/').slice(4),
   )
-  .filter((path) => path !== '/sw.js' && !path.endsWith('.map'))
+  .filter(
+    (path) =>
+      path !== '/sw.js' &&
+      path !== '/cap-nhat-iphone.html' &&
+      !path.endsWith('.map'),
+  )
   .sort();
 const hash = createHash('sha256').update(worker);
 for (const path of files) hash.update(path).update(readFileSync('dist' + path));

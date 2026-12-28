@@ -1,0 +1,142 @@
+<!doctype html>
+<html lang="vi">
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <meta name="referrer" content="no-referrer" />
+  <meta
+    http-equiv="Content-Security-Policy"
+    content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; worker-src 'self'; connect-src 'self'; base-uri 'none'; form-action 'none'"
+  />
+  <title>Cập nhật LBD Focus</title>
+  <style>
+    body {
+      background: #121113;
+      color: #faf5eb;
+      font: 17px/1.55 system-ui;
+      margin: 36px auto;
+      padding: 0 22px;
+      max-width: 460px;
+    }
+    h1 {
+      font-size: 27px;
+      line-height: 1.2;
+    }
+    small {
+      color: #eac585;
+      letter-spacing: 2px;
+    }
+    p {
+      color: #d7d2cb;
+    }
+    button,
+    a {
+      background: #eac585;
+      color: #17130f;
+      font: inherit;
+      font-weight: 650;
+      text-decoration: none;
+      padding: 14px 18px;
+      border: 0;
+      border-radius: 14px;
+    }
+    button:disabled {
+      opacity: 0.55;
+    }
+    a:not([hidden]) {
+      display: inline-block;
+    }
+  </style>
+  <small>LBD FOCUS · V2</small>
+  <h1>Cập nhật đồng bộ trên iPhone</h1>
+  <p>
+    Trước tiên, hãy lưu công việc và chọn <b>Sao lưu tài khoản</b> trong tab ứng
+    dụng cũ. Kiểm tra tệp JSON trong mục Tệp trên iPhone.
+  </p>
+  <p>
+    Trang này chỉ cập nhật mã ứng dụng. Không nhập, gửi hay ghi đè dữ liệu tài
+    khoản. Các tab cũ không tự tải lại.
+  </p>
+  <button id="update">Kích hoạt bản sửa</button>
+  <p id="status" role="status"></p>
+  <a hidden href="/">Mở LBD Focus đã cập nhật</a>
+  <script>
+    const button = document.querySelector('button'),
+      statusLine = document.querySelector('#status'),
+      link = document.querySelector('a');
+    const delay = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+    function probe(worker) {
+      return new Promise((resolve) => {
+        const channel = new MessageChannel();
+        const finish = (value) => {
+          clearTimeout(timer);
+          channel.port1.close();
+          resolve(value);
+        };
+        const timer = setTimeout(() => finish(null), 800);
+        channel.port1.onmessage = (e) => finish(e.data);
+        try {
+          worker.postMessage('lbd-version', [channel.port2]);
+        } catch {
+          finish(null);
+        }
+      });
+    }
+    async function activate() {
+      const sw = navigator.serviceWorker;
+      const reg = await sw.register('/sw.js', {
+        scope: '/',
+        updateViaCache: 'none',
+      });
+      if (!reg.installing) await reg.update();
+      const sent = new Set();
+      for (let i = 0; i < 80; i++) {
+        const waiting = reg.waiting;
+        if (waiting && !reg.installing && !sent.has(waiting)) {
+          sent.add(waiting);
+          waiting.postMessage('lbd-activate');
+        }
+        const active = reg.active;
+        if (
+          !reg.installing &&
+          !waiting &&
+          active?.state === 'activated' &&
+          active === sw.controller
+        ) {
+          const version = await probe(active);
+          if (
+            typeof version === 'string' &&
+            version.startsWith('lbd-shell-') &&
+            sw.controller === active &&
+            !reg.waiting &&
+            !reg.installing
+          )
+            return version.slice(10, 18);
+        }
+        await delay(400);
+      }
+      throw Error();
+    }
+    button.onclick = async () => {
+      button.disabled = true;
+      statusLine.textContent = 'Đang tải và kiểm tra bản cập nhật…';
+      try {
+        const code = await Promise.race([
+          activate(),
+          delay(50000).then(() => {
+            throw Error();
+          }),
+        ]);
+        statusLine.textContent =
+          'Đã kích hoạt bản sửa (' +
+          code +
+          '). Mở ứng dụng bên dưới để kiểm tra đồng bộ. Không tiếp tục chỉnh sửa trong tab cũ.';
+        button.hidden = true;
+        link.hidden = false;
+      } catch {
+        statusLine.textContent =
+          'Chưa xác nhận được bản mới. Kiểm tra mạng rồi thử lại. Không cần xóa dữ liệu Safari.';
+        button.disabled = false;
+      }
+    };
+  </script>
+</html>
