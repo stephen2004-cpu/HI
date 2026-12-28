@@ -392,7 +392,7 @@ export default function Flashcards({
     if (
       save((fresh) => {
         const actual = fresh.cards.find((card) => card.id === active.id);
-        if (!actual || (actual.plan && actual.plan.due > day)) return fresh;
+        if (!actual) return fresh;
         const plan = flashSchedule(rating, day, actual.plan);
         return {
           ...fresh,
@@ -560,9 +560,25 @@ export default function Flashcards({
                 <Eye size={18} /> Xem đáp án
               </button>
             )}
-            {active.plan && active.plan.due > today ? (
+            <div className="flash-ratings">
+              {ratings.map((item) => (
+                <button
+                  key={item.id}
+                  type="button"
+                  data-rating={item.id}
+                  disabled={!reveal}
+                  onClick={() => rate(item.id)}
+                >
+                  <strong>{item.label}</strong>
+                  <small>
+                    {flashSchedule(item.id, today, active.plan).interval} ngày
+                  </small>
+                </button>
+              ))}
+            </div>
+            {active.plan && active.plan.due > today && (
               <button
-                className="flash-button flash-gold"
+                className="flash-button"
                 disabled={!reveal}
                 onClick={() => {
                   setReveal(false);
@@ -571,23 +587,6 @@ export default function Flashcards({
               >
                 Tiếp tục · Giữ lịch ôn {shortDate(active.plan.due)}
               </button>
-            ) : (
-              <div className="flash-ratings">
-                {ratings.map((item) => (
-                  <button
-                    key={item.id}
-                    type="button"
-                    data-rating={item.id}
-                    disabled={!reveal}
-                    onClick={() => rate(item.id)}
-                  >
-                    <strong>{item.label}</strong>
-                    <small>
-                      {flashSchedule(item.id, today, active.plan).interval} ngày
-                    </small>
-                  </button>
-                ))}
-              </div>
             )}
           </>
         ) : (

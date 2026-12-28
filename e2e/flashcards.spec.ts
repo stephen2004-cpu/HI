@@ -245,3 +245,60 @@ test('isolates Decks, caps mixed sessions and moves cards without resetting prog
   );
   expect(cards[0].plan.due).toBe('2099-01-01');
 });
+
+test('early reviews can keep the schedule or rerate from today without losing history', async ({
+  page,
+}) => {
+  await page.clock.setSystemTime(today);
+  await deck(page, 'Ôn sớm');
+  await page.evaluate(() => {
+    const key = 'lbd-focus-v2-planner';
+    const data = JSON.parse(localStorage.getItem(key)!);
+    const f = data.preferences.flashcards;
+    f.cards = [
+      {
+        id: 'early',
+        deckId: f.decks[0].id,
+        front: { text: 'A' },
+        back: { text: 'B' },
+        plan: { ease: 2.5, interval: 7, repetitions: 1, due: '2026-12-15' },
+      },
+    ];
+    localStorage.setItem(key, JSON.stringify(data));
+  });
+  const button = (name: string | RegExp) =>
+    page.getByRole('button', { name, exact: typeof name === 'string' });
+  const library = async () => (await readPlanner(page)).preferences.flashcards;
+  const start = async () => {
+    await page.reload();
+    await button(/^Ôn sớm/).click();
+    await button(/Bắt đầu ôn tập/).click();
+    await expect(page.locator('.flash-ratings button:disabled')).toHaveCount(4);
+    await expect(button(/Giữ lịch ôn/)).toBeDisabled();
+    await button('Xem đáp án').click();
+    await expect(page.locator('.flash-ratings button:enabled')).toHaveCount(4);
+  };
+  const original = await library();
+  await start();
+  await button(/Giữ lịch ôn 15\/12/).click();
+  await expect(button('Về Dashboard')).toBeVisible();
+  expect(await library()).toEqual(original);
+  for (const [label, days, due] of [
+    ['Chưa nhớ', 1, '10'],
+    ['Khó', 2, '11'],
+    ['Nhớ', 4, '13'],
+    ['Dễ', 7, '16'],
+  ] as const) {
+    await start();
+    const prior = await library();
+    await button(label + ' ' + days + ' ngày').click();
+    await expect(button('Về Dashboard')).toBeVisible();
+    const next = await library();
+    expect(next.cards[0].plan).toMatchObject({
+      interval: days,
+      due: '2026-12-' + due,
+    });
+    expect(next.reviews).toHaveLength(prior.reviews.length + 1);
+    expect(next.reviews.slice(0, -1)).toEqual(prior.reviews);
+  }
+});
