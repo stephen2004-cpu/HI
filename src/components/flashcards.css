@@ -592,3 +592,27 @@
     }
   }
 }
+.flash-actions.session-options {
+  margin-top: 16px;
+  flex-wrap: wrap;
+  gap: 10px;
+  overflow-wrap: anywhere;
+}
+.session-options input[type='number'] {
+  max-width: 120px;
+}
+.session-options select {
+  max-width: 100%;
+}
+.flash-table input.move-check {
+  width: 18px;
+  height: 18px;
+  min-height: 0;
+  margin: 0 8px 0 0;
+  vertical-align: middle;
+  accent-color: #ffc561;
+  cursor: pointer;
+}
+.flash-table tr:has(.move-check:checked) {
+  background: #ffc56115;
+}

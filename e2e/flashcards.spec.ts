@@ -47,7 +47,12 @@ test('creates a formatted card with an image and saves a fixed-interval review a
   ).toHaveCount(0);
   await page.getByRole('button', { name: 'Xem đáp án' }).click();
   await expect(page.getByAltText('Hình minh họa đáp án')).toBeVisible();
-  for (const name of ['Chưa nhớ 1 ngày', 'Khó 2 ngày', 'Nhớ 4 ngày', 'Dễ 7 ngày']) {
+  for (const name of [
+    'Chưa nhớ 1 ngày',
+    'Khó 2 ngày',
+    'Nhớ 4 ngày',
+    'Dễ 7 ngày',
+  ]) {
     await expect(page.getByRole('button', { name, exact: true })).toBeEnabled();
   }
   await page.getByRole('button', { name: 'Nhớ 4 ngày', exact: true }).click();
@@ -174,4 +179,56 @@ test('edits and deletes cards and Decks by ID while preserving review history', 
   );
   await page.getByRole('button', { name: 'Lịch sử ôn' }).click();
   await expect(page.getByText('Deck đã xóa', { exact: true })).toBeVisible();
+});
+
+test('isolates Decks, caps mixed sessions and moves cards without resetting progress', async ({
+  page,
+}) => {
+  await deck(page, 'Đồ ăn');
+  await page.evaluate(() => {
+    const key = 'lbd-focus-v2-planner',
+      data = JSON.parse(localStorage.getItem(key)!);
+    const f = data.preferences.flashcards;
+    f.decks.push({ ...f.decks[0], id: 'trip', name: 'Du lịch' });
+    f.cards = Array.from({ length: 23 }, (_, i) => ({
+      id: String(i),
+      deckId: i < 2 ? f.decks[0].id : 'trip',
+      front: { text: 'Word' + i },
+      back: { text: 'Meaning' + i },
+    }));
+    f.cards[0].plan = {
+      ease: 2.5,
+      interval: 4,
+      repetitions: 1,
+      due: '2099-01-01',
+    };
+    localStorage.setItem(key, JSON.stringify(data));
+  });
+  await page.reload();
+  const button = (name: string | RegExp) =>
+    page.getByRole('button', { name, exact: typeof name === 'string' });
+  await button(/^Đồ ăn/).click();
+  await button('Bắt đầu ôn tập (2 thẻ)').click();
+  await expect(page.locator('.flash-study-card')).toContainText('Word1');
+  await button('Thoát').click();
+  await button('Ôn chung tất cả Deck').click();
+  await button('20 thẻ').click();
+  await expect(button('Bắt đầu ôn tập (20 thẻ)')).toBeEnabled();
+  await button('Tùy chỉnh').click();
+  await page.getByLabel('Số thẻ tùy chỉnh').fill('3');
+  await button('Bắt đầu ôn tập (3 thẻ)').click();
+  await expect(page.getByLabel('Tiến độ phiên ôn')).toHaveAttribute('max', '3');
+  await button('Thoát').click();
+  await button(/^Đồ ăn/).click();
+  await page.getByLabel('Chọn thẻ Word0').check();
+  await page.getByLabel('Chọn thẻ Word1').check();
+  await button('Chuyển Deck').click();
+  await page.getByLabel('Deck đích').selectOption('trip');
+  await button('Xác nhận chuyển').click();
+  await page.reload();
+  const cards = (await readPlanner(page)).preferences.flashcards.cards;
+  expect(cards.every((c: { deckId: string }) => c.deckId === 'trip')).toBe(
+    true,
+  );
+  expect(cards[0].plan.due).toBe('2099-01-01');
 });

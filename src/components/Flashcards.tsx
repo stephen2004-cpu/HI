@@ -202,6 +202,21 @@ export default function Flashcards({
   habit,
 }: Props) {
   const [selected, setSelected] = useState(request?.id ?? '');
+  const [mixed, setMixed] = useState(false);
+  const [limit, setLimit] = useState('10');
+  const [custom, setCustom] = useState('');
+  const [checked, setChecked] = useState<string[]>([]);
+  const [moving, setMoving] = useState(false);
+  const [target, setTarget] = useState('');
+  function clearSelection() {
+    setChecked([]);
+    setMoving(false);
+    setTarget('');
+  }
+  useEffect(() => {
+    clearSelection();
+    if (selected) setMixed(false);
+  }, [selected]);
   const [category, setCategory] = useState('');
   const [query, setQuery] = useState('');
   const [mode, setMode] = useState<'dashboard' | 'history'>('dashboard');
@@ -247,8 +262,47 @@ export default function Flashcards({
     (card) => card.plan && card.plan.due <= today,
   ).length;
   const newCards = library.cards.filter((card) => !card.plan).length;
+  const pool = deck
+    ? deckCards
+    : mixed
+      ? library.cards
+      : flashQueue(library.cards, today);
+  const amount = Number(limit === 'custom' ? custom : limit);
+  const count =
+    limit === 'all'
+      ? pool.length
+      : Number.isSafeInteger(amount) && amount > 0
+        ? Math.min(amount, pool.length)
+        : 0;
+  const chosen = deckCards.filter((c) => checked.includes(c.id));
+  function moveCards() {
+    if (!target || target === selected || !chosen.length || !labels.has(target))
+      return;
+    const ids = new Set(chosen.map((c) => c.id));
+    if (
+      save((fresh) =>
+        fresh.decks.some((d) => d.id === target)
+          ? {
+              ...fresh,
+              cards: fresh.cards.map((c) =>
+                c.deckId === selected && ids.has(c.id)
+                  ? { ...c, deckId: target }
+                  : c,
+              ),
+            }
+          : fresh,
+      )
+    ) {
+      setNotice('Đã chuyển ' + ids.size + ' thẻ sang ' + labels.get(target));
+      clearSelection();
+    }
+  }
   const active = queue
-    ? library.cards.find((card) => card.id === queue.ids[queue.index])
+    ? library.cards.find(
+        (card) =>
+          card.id === queue.ids[queue.index] &&
+          (!deck || card.deckId === deck.id),
+      )
     : undefined;
   const dayRatings = library.reviews.filter(
     (item) => flashDay(new Date(item.time)) === today,
@@ -292,8 +346,22 @@ export default function Flashcards({
     setError('Chưa lưu được dữ liệu Flashcard. Hãy thử lại.');
     return false;
   };
-  function start(cards: FlashCard[], title: string) {
-    const ids = flashQueue(cards, flashDay()).map((card) => card.id);
+  function start() {
+    const title = deck?.name ?? (mixed ? 'Ôn chung tất cả Deck' : 'Theo lịch');
+    const cards = [...pool];
+    if (deck || mixed) {
+      for (let i = cards.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1));
+        [cards[i], cards[j]] = [cards[j], cards[i]];
+      }
+      if (deck)
+        cards.sort(
+          (a, b) =>
+            Number(!!a.plan && a.plan.due > today) -
+            Number(!!b.plan && b.plan.due > today),
+        );
+    }
+    const ids = cards.slice(0, count).map((c) => c.id);
     if (!ids.length) return;
     setError('');
     setReveal(false);
@@ -474,22 +542,35 @@ export default function Flashcards({
                 <Eye size={18} /> Xem đáp án
               </button>
             )}
-            <div className="flash-ratings">
-              {ratings.map((item) => (
-                <button
-                  key={item.id}
-                  type="button"
-                  data-rating={item.id}
-                  disabled={!reveal}
-                  onClick={() => rate(item.id)}
-                >
-                  <strong>{item.label}</strong>
-                  <small>
-                    {flashSchedule(item.id, today, active.plan).interval} ngày
-                  </small>
-                </button>
-              ))}
-            </div>
+            {active.plan && active.plan.due > today ? (
+              <button
+                className="flash-button flash-gold"
+                disabled={!reveal}
+                onClick={() => {
+                  setReveal(false);
+                  setQueue({ ...queue, index: queue.index + 1 });
+                }}
+              >
+                Tiếp tục · Giữ lịch ôn {shortDate(active.plan.due)}
+              </button>
+            ) : (
+              <div className="flash-ratings">
+                {ratings.map((item) => (
+                  <button
+                    key={item.id}
+                    type="button"
+                    data-rating={item.id}
+                    disabled={!reveal}
+                    onClick={() => rate(item.id)}
+                  >
+                    <strong>{item.label}</strong>
+                    <small>
+                      {flashSchedule(item.id, today, active.plan).interval} ngày
+                    </small>
+                  </button>
+                ))}
+              </div>
+            )}
           </>
         ) : (
           <div className="flash-card flash-finish">
@@ -891,20 +972,72 @@ export default function Flashcards({
                 );
               })}
             </div>
-            <div className="flash-actions">
+            <div className="flash-actions session-options">
               <button
-                className="flash-button flash-gold"
-                disabled={!due && !newCards}
-                onClick={() => start(library.cards, 'Tất cả Deck')}
+                className={
+                  'flash-button ' + (mixed && !deck ? 'flash-gold' : '')
+                }
+                onClick={() => {
+                  setSelected('');
+                  setMixed(true);
+                  setCategory('');
+                }}
               >
-                <Play size={17} /> Bắt đầu ôn tập ({due + newCards} thẻ)
+                <Layers3 size={17} /> Ôn chung tất cả Deck
               </button>
               <button
                 className="flash-button"
-                disabled={!deck || !flashQueue(deckCards, today).length}
-                onClick={() => deck && start(deckCards, deck.name)}
+                onClick={() => {
+                  setSelected('');
+                  setMixed(false);
+                  setCategory('');
+                }}
               >
-                <Layers3 size={17} /> Ôn theo Deck
+                Ôn theo lịch
+              </button>
+            </div>
+            <div className="flash-actions session-options">
+              <strong>
+                {deck
+                  ? 'Ôn riêng · ' + deck.name
+                  : mixed
+                    ? 'Ngẫu nhiên từ tất cả Deck'
+                    : 'Thẻ mới và đến hạn'}
+              </strong>
+              <span>Số thẻ mỗi lượt</span>
+              {['10', '20', 'custom', 'all'].map((v) => (
+                <button
+                  key={v}
+                  aria-pressed={limit === v}
+                  className={
+                    'flash-button ' + (limit === v ? 'flash-gold' : '')
+                  }
+                  onClick={() => setLimit(v)}
+                >
+                  {v === 'custom'
+                    ? 'Tùy chỉnh'
+                    : v === 'all'
+                      ? 'Tất cả'
+                      : v + ' thẻ'}
+                </button>
+              ))}
+              {limit === 'custom' && (
+                <input
+                  type="number"
+                  min="1"
+                  step="1"
+                  aria-label="Số thẻ tùy chỉnh"
+                  placeholder="Nhập số"
+                  value={custom}
+                  onChange={(e) => setCustom(e.target.value)}
+                />
+              )}
+              <button
+                className="flash-button flash-gold"
+                disabled={!count}
+                onClick={start}
+              >
+                <Play size={17} /> Bắt đầu ôn tập ({count} thẻ)
               </button>
             </div>
           </section>
@@ -928,7 +1061,10 @@ export default function Flashcards({
                     placeholder="Tìm kiếm thẻ…"
                     aria-label="Tìm kiếm thẻ"
                     value={query}
-                    onChange={(event) => setQuery(event.target.value)}
+                    onChange={(event) => {
+                      clearSelection();
+                      setQuery(event.target.value);
+                    }}
                   />
                 </label>
                 <button
@@ -1059,6 +1195,49 @@ export default function Flashcards({
                   </button>
                 </form>
               )}
+              {chosen.length > 0 && (
+                <div className="flash-actions session-options">
+                  <strong>Đã chọn {chosen.length} thẻ</strong>
+                  {moving ? (
+                    <>
+                      <select
+                        aria-label="Deck đích"
+                        value={target}
+                        onChange={(e) => setTarget(e.target.value)}
+                      >
+                        <option value="">Chọn Deck đích</option>
+                        {library.decks
+                          .filter((d) => d.id !== selected)
+                          .map((d) => (
+                            <option key={d.id} value={d.id}>
+                              {d.name}
+                            </option>
+                          ))}
+                      </select>
+                      <small>Giữ nguyên lịch sử và lịch ôn</small>
+                      <button
+                        className="flash-button flash-gold"
+                        disabled={!target || !labels.has(target)}
+                        onClick={moveCards}
+                      >
+                        Xác nhận chuyển
+                      </button>
+                    </>
+                  ) : library.decks.length > 1 ? (
+                    <button
+                      className="flash-button"
+                      onClick={() => setMoving(true)}
+                    >
+                      Chuyển Deck
+                    </button>
+                  ) : (
+                    <span>Hãy tạo thêm Deck để chuyển thẻ.</span>
+                  )}
+                  <button className="flash-button" onClick={clearSelection}>
+                    Hủy
+                  </button>
+                </div>
+              )}
               {deckCards.length > 0 ? (
                 <table className="flash-table">
                   <thead>
@@ -1080,7 +1259,25 @@ export default function Flashcards({
                       )
                       .map((card) => (
                         <tr key={card.id}>
-                          <td>{card.front.text || 'Hình ảnh'}</td>
+                          <td>
+                            <input
+                              className="move-check"
+                              type="checkbox"
+                              aria-label={
+                                'Chọn thẻ ' + (card.front.text || 'hình ảnh')
+                              }
+                              checked={checked.includes(card.id)}
+                              onChange={(e) => {
+                                setMoving(false);
+                                setChecked(
+                                  e.target.checked
+                                    ? [...checked, card.id]
+                                    : checked.filter((id) => id !== card.id),
+                                );
+                              }}
+                            />
+                            {card.front.text || 'Hình ảnh'}
+                          </td>
                           <td>{card.back.text || 'Hình ảnh'}</td>
                           <td>
                             <span
