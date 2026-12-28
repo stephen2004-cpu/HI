@@ -401,7 +401,7 @@ export function editFutureTaskRepeat(
 export function deleteTaskRepeat(
   tasks: Task[],
   instance: Task,
-  scope: 'single' | 'all',
+  scope: TaskEditScope,
   deletedAt = Date.now(),
 ) {
   if (!Number.isSafeInteger(deletedAt) || deletedAt <= 0)
@@ -418,6 +418,33 @@ export function deleteTaskRepeat(
     !tasks.some((t) => t.id === current.repeatSeriesId && t.repeat)
   )
     throw Error('Không đọc được chuỗi Task. Chưa xóa.');
+  if (scope === 'future') {
+    const cutoff = current.repeatDate;
+    const root = tasks.find((t) => t.id === current.repeatSeriesId);
+    if (!cutoff || !root?.repeat || root.deletedAt)
+      throw Error('Không đọc được lịch lặp.');
+    const rule = repeatRule(root.repeat, cutoff) ?? root.repeat.rules[0];
+    // Stop generation at the selected occurrence, including later rule changes.
+    const rules = [
+      ...root.repeat.rules.filter((r) => r.effectiveDate < cutoff),
+      {
+        ...rule,
+        id: crypto.randomUUID(),
+        effectiveDate: cutoff,
+        enabled: false,
+      },
+    ];
+    return tasks.map((t) =>
+      t.id === root.id
+        ? { ...t, repeat: { rules } }
+        : t.repeatSeriesId === root.id &&
+            t.repeatDate &&
+            t.repeatDate >= cutoff &&
+            !t.deletedAt
+          ? { ...t, deletedAt }
+          : t,
+    );
+  }
   const marked = mergeTaskTombstones(
     tasks.map((t) =>
       (t.id === current.id ||

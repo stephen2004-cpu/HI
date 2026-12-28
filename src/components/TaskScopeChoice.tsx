@@ -2,6 +2,7 @@ export default function TaskScopeChoice({
   name,
   description,
   onSingle,
+  onFuture,
   onAll,
   onCancel,
   allLabel = 'Toàn bộ chuỗi lặp',
@@ -12,6 +13,7 @@ export default function TaskScopeChoice({
   name: string;
   description: string;
   onSingle: () => void;
+  onFuture?: () => void;
   onAll: () => void;
   onCancel: () => void;
   allLabel?: string;
@@ -38,6 +40,16 @@ export default function TaskScopeChoice({
         >
           Chỉ lần này
         </button>
+        {onFuture && (
+          <button
+            type="button"
+            className="button outline"
+            disabled={busy}
+            onClick={onFuture}
+          >
+            Lần này và các lần sau
+          </button>
+        )}
         <button
           type="button"
           className="button outline"

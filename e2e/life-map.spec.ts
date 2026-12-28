@@ -1,3 +1,4 @@
+import {openFeature} from '../e2e/open-feature';
 import { expect, test } from '@playwright/test';
 
 const png = Buffer.from(
@@ -11,7 +12,7 @@ test('Life Map saves a pasted image and an uploaded image across reload', async 
 }) => {
   await context.grantPermissions(['clipboard-read', 'clipboard-write']);
   await page.goto('/');
-  await page.getByRole('button', { name: 'Life Map', exact: true }).click();
+  await openFeature(page,'Mind Map');
   const canvas = page.getByRole('region', { name: 'Bản đồ cuộc sống' });
   await expect(
     canvas.getByRole('button', { name: 'Cuộc sống của tôi', exact: true }),
@@ -185,9 +186,7 @@ test('Life Map fills a fixed workspace and deletes a rectangular selection in on
 }) => {
   await page.goto('/#Task');
   const navigation = page.getByRole('navigation', { name: 'Điều hướng chính' });
-  await navigation
-    .getByRole('button', { name: 'Life Map', exact: true })
-    .click();
+  await openFeature(page,'Mind Map');
   const canvas = page.getByRole('region', { name: 'Bản đồ cuộc sống' });
   const health = canvas.getByRole('button', { name: 'Sức khỏe', exact: true });
   const money = canvas.getByRole('button', { name: 'Tài chính', exact: true });
@@ -540,9 +539,7 @@ test('Life Map fills its workspace and shows the running Focus shortcut at the t
     page.getByRole('button', { name: 'Tạm dừng', exact: true }),
   ).toBeVisible();
   const navigation = page.getByRole('navigation', { name: 'Điều hướng chính' });
-  await navigation
-    .getByRole('button', { name: 'Life Map', exact: true })
-    .click();
+  await openFeature(page,'Mind Map');
 
   const map = page.getByRole('region', { name: 'Life Map', exact: true });
   const canvas = map.getByRole('region', { name: 'Bản đồ cuộc sống' });

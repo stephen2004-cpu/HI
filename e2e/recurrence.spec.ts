@@ -1,3 +1,4 @@
+import {openFeature} from '../e2e/open-feature';
 import { test, expect } from '@playwright/test';
 test.beforeEach(async ({ page }) => {
   await page.clock.setSystemTime(new Date(2026, 9, 26, 8));
@@ -64,7 +65,7 @@ test('automatic habit schedules multiple weeks, opens Focus, pauses/resumes/ends
         JSON.parse(localStorage.getItem('lbd-focus-v2-planner')!).blocks.length,
     ),
   ).toBe(6);
-  await nav.getByRole('button', { name: 'Thói quen', exact: true }).click();
+  await openFeature(page,'Thói quen');
   await page
     .getByRole('button', { name: 'Tạm dừng lịch Đọc mỗi tuần', exact: true })
     .click();
@@ -72,7 +73,7 @@ test('automatic habit schedules multiple weeks, opens Focus, pauses/resumes/ends
   await expect(page.locator('.time-block')).toHaveCount(1);
   await page.getByRole('button', { name: 'Khoảng sau', exact: true }).click();
   await expect(page.locator('.time-block')).toHaveCount(0);
-  await nav.getByRole('button', { name: 'Thói quen', exact: true }).click();
+  await openFeature(page,'Thói quen');
   await page
     .getByRole('button', { name: 'Tiếp tục lịch Đọc mỗi tuần', exact: true })
     .click();
@@ -86,7 +87,7 @@ test('automatic habit schedules multiple weeks, opens Focus, pauses/resumes/ends
         JSON.parse(localStorage.getItem('lbd-focus-v2-planner')!).blocks.length,
     ),
   ).toBe(6);
-  await nav.getByRole('button', { name: 'Thói quen', exact: true }).click();
+  await openFeature(page,'Thói quen');
   page.once('dialog', (d) => d.accept());
   await page
     .getByRole('button', { name: 'Kết thúc lịch Đọc mỗi tuần', exact: true })
@@ -110,7 +111,7 @@ test('automatic habit schedules multiple weeks, opens Focus, pauses/resumes/ends
         JSON.parse(localStorage.getItem('lbd-focus-v2-planner')!).blocks.length,
     ),
   ).toBe(6);
-  await nav.getByRole('button', { name: 'Thói quen', exact: true }).click();
+  await openFeature(page,'Thói quen');
   await expect(
     page.getByRole('button', {
       name: 'Đọc mỗi tuần 2026-10-26: Đã làm',

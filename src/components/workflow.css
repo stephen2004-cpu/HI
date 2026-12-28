@@ -1,0 +1,171 @@
+#feature-navigation button {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  color: #e9e2d6;
+  white-space: normal;
+  background: transparent;
+  border: 0;
+  line-height: 1.3;
+}
+#feature-navigation button svg {
+  color: #dfbb78;
+  flex-shrink: 0;
+}
+#feature-navigation button:hover,
+#feature-navigation button[aria-current='page'],
+#feature-navigation .selected-tool,
+#feature-navigation button[aria-expanded='true'] {
+  background: #30281e;
+  color: #ffda92;
+}
+#feature-navigation button[aria-current='page'],
+#feature-navigation .selected-tool {
+  box-shadow: inset 0 -2px #efbf69;
+}
+.workflow-tools {
+  position: relative;
+}
+.workflow-tools > button {
+  width: 100%;
+}
+.workflow-tools span {
+  display: flex;
+  align-items: center;
+  gap: 3px;
+}
+.workflow-list {
+  background: #211f1b;
+  border-radius: 12px;
+  padding: 5px;
+  border: 1px solid #504532;
+}
+#feature-navigation .workflow-list button {
+  width: 100%;
+  padding: 12px;
+  justify-content: flex-start;
+  gap: 10px;
+}
+@media (min-width: 768px) {
+  #root .app-shell.app-shell--fixed {
+    grid-template: 'header' auto 'rail' auto 'running' auto 'workspace' minmax(
+        0,
+        1fr
+      ) / minmax(0, 1fr);
+  }
+  #root .app-shell--fixed .workspace-rail,
+  .app-shell .app-navigation {
+    display: block;
+    overflow: visible;
+    position: relative;
+    z-index: 40;
+    padding: 0;
+    background: #161513;
+    border-bottom: 1px solid var(--line);
+  }
+  #feature-navigation.app-nav {
+    display: flex;
+    flex-direction: row;
+    align-items: stretch;
+    gap: 3px;
+    overflow: visible;
+    margin: 0;
+    padding: 4px 8px;
+    border: 0;
+  }
+  #feature-navigation.app-nav > button,
+  #feature-navigation .workflow-tools > button {
+    flex: 1 1 auto;
+    flex-direction: column;
+    font-size: clamp(11px, 1vw, 14px);
+    padding: 6px 4px;
+    min-height: 52px;
+    text-align: center;
+    border-radius: 7px;
+  }
+  .workflow-tools {
+    margin-left: auto;
+    flex: 0 0 auto;
+  }
+  .workflow-list {
+    position: absolute;
+    top: 100%;
+    right: 0;
+    width: 192px;
+    box-shadow: 0 12px 26px #0006;
+  }
+  .app-shell .calendar-sidebar {
+    margin: 0;
+    padding: 4px 12px;
+  }
+  .app-shell .calendar-priorities {
+    display: flex;
+    gap: 20px;
+    font-size: 11px;
+  }
+}
+@media (max-width: 767px) {
+  #feature-navigation[data-open='true'] {
+    align-items: start;
+    padding: 4px;
+    gap: 4px;
+  }
+  #feature-navigation button {
+    padding: 5px;
+  }
+  #feature-navigation .workflow-list button {
+    font-size: 12px;
+    padding: 6px;
+  }
+  #feature-navigation .workflow-tools > button > svg {
+    display: none;
+  }
+}
+.calendar-removal {
+  padding: 22px;
+  border-radius: 18px;
+  background: #1b1916;
+  color: #f4e9d8;
+  border: 1px solid #594631;
+  width: min(460px, 92vw);
+  max-height: 86dvh;
+  overflow: auto;
+  margin: auto;
+  font-size: 14px;
+  line-height: 1.55;
+}
+.calendar-removal::backdrop {
+  background: #000b;
+}
+.calendar-removal h2 {
+  font-size: 20px;
+  margin: 0;
+}
+.calendar-removal strong,
+.calendar-removal [role='status'] {
+  color: #edc784;
+}
+.calendar-removal :is(.danger, [role='alert']),
+.calendar-options-panel .cleanup-launch {
+  color: #ffafa0;
+}
+.calendar-removal button[aria-pressed='true'] {
+  background: #534023;
+  border-color: #e4ba79;
+}
+.calendar-removal > button,
+.calendar-removal label,
+.calendar-removal input {
+  display: block;
+  width: 100%;
+  margin: 10px 0;
+  white-space: normal;
+  height: auto;
+}
+.calendar-removal footer {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  margin-top: 18px;
+}

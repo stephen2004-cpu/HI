@@ -29,7 +29,7 @@ test('timer persists completed sessions without showing the history panel in Foc
     page.getByRole('heading', { name: 'Những khoảnh khắc tập trung' }),
   ).toHaveCount(0);
   expect(await savedHistory(page)).toEqual(history);
-  await page.getByRole('button', { name: 'Tổng quan', exact: true }).click();
+  await page.evaluate(()=>location.hash='Tổng quan');
   await expect(
     page
       .locator('.metric-grid article')

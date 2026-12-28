@@ -1,3 +1,4 @@
+import {openFeature} from '../e2e/open-feature';
 import { expect, test, type Page } from '@playwright/test';
 import { createClient } from '@supabase/supabase-js';
 import { randomUUID } from 'node:crypto';
@@ -359,8 +360,7 @@ test('syncs wheel tabs and propagates deletions for wheels and maps across origi
         .first(),
     ).toBeVisible();
 
-    await second.getByRole('button', { name: 'Mở menu', exact: true }).click();
-    await second.getByRole('button', { name: 'Life Map', exact: true }).click();
+    await openFeature(second,'Mind Map');
     await expect(second.locator('.sync-status')).toHaveClass(/synced/);
     await expect(
       second.getByRole('tab', { name: 'Cuộc sống', exact: true }),
@@ -380,7 +380,7 @@ test('syncs wheel tabs and propagates deletions for wheels and maps across origi
         timeout: 20000,
       })
       .toEqual(['life']);
-    await first.getByRole('button', { name: 'Life Map', exact: true }).click();
+    await openFeature(first,'Mind Map');
     await expect(
       first.getByText('Chưa có bản đồ.', { exact: true }),
     ).toBeVisible({ timeout: 20000 });

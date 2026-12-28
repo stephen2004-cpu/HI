@@ -1,3 +1,4 @@
+import {openFeature} from '../e2e/open-feature';
 import { test, expect } from '@playwright/test';
 test.beforeEach(async ({ page }) => {
   await page.clock.setSystemTime(new Date(2026, 9, 26, 8));
@@ -179,16 +180,10 @@ test('explicit habit connection reuses occurrence and never checks habit when ti
     .click();
   await page.getByRole('button', { name: 'Lên lịch Đọc', exact: true }).click();
   await expect(page.locator('.time-block')).toHaveCount(1);
-  await page
-    .getByRole('navigation')
-    .getByRole('button', { name: 'Thói quen', exact: true })
-    .click();
+  await openFeature(page,'Thói quen');
   await page.getByRole('button', { name: 'Lên lịch Đọc', exact: true }).click();
   await expect(page.locator('.time-block')).toHaveCount(1);
-  await page
-    .getByRole('navigation')
-    .getByRole('button', { name: 'Thói quen', exact: true })
-    .click();
+  await openFeature(page,'Thói quen');
   await page.getByRole('button', { name: 'Focus Đọc', exact: true }).click();
   await page.getByLabel('Giờ', { exact: true }).fill('0');
   await page.getByLabel('Phút', { exact: true }).fill('0');
@@ -199,10 +194,7 @@ test('explicit habit connection reuses occurrence and never checks habit when ti
   await expect(
     page.getByRole('heading', { name: 'Ghi nhận kết quả phiên', exact: true }),
   ).toBeVisible({ timeout: 6000 });
-  await page
-    .getByRole('navigation')
-    .getByRole('button', { name: 'Thói quen', exact: true })
-    .click();
+  await openFeature(page,'Thói quen');
   await expect(
     page.getByRole('button', {
       name: 'Đọc 2026-10-26: Chưa nhập',

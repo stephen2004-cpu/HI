@@ -1,3 +1,4 @@
+import {openFeature} from '../e2e/open-feature';
 import { test, expect, type Page } from '@playwright/test';
 import { readFileSync } from 'node:fs';
 import { createClient } from '@supabase/supabase-js';
@@ -106,11 +107,8 @@ test('email signup, two-device sync, RLS, logout isolation and consented guest i
     timeout: 15000,
   });
   await expect(page.locator('.task-card')).toHaveCount(3, { timeout: 15000 });
-  const desktopNav = page.getByRole('navigation'),
-    mobileNav = mobile.getByRole('navigation');
-  await desktopNav
-    .getByRole('button', { name: 'Thói quen', exact: true })
-    .click();
+  const desktopNav = page.getByRole('navigation');
+  await openFeature(page,'Thói quen');
   await page.getByLabel('Tên thói quen', { exact: true }).fill('Habit đồng bộ');
   await page
     .getByLabel('Lịch lặp tự động trên Calendar', { exact: true })
@@ -151,17 +149,13 @@ test('email signup, two-device sync, RLS, logout isolation and consented guest i
   await expect(page.locator('.sync-status')).toContainText('Đã đồng bộ', {
     timeout: 15000,
   });
-  await mobileNav
-    .getByRole('button', { name: 'Thói quen', exact: true })
-    .click();
+  await openFeature(mobile,'Thói quen');
   await expect(mobile.locator('.habit-table')).toContainText('Habit đồng bộ', {
     timeout: 15000,
   });
-  await mobileNav.getByRole('button', { name: 'Lịch', exact: true }).click();
+  await openFeature(mobile,'Lịch');
   await expect(mobile.locator('.time-block')).toHaveCount(1);
-  await mobileNav
-    .getByRole('button', { name: 'Tổng quan', exact: true })
-    .click();
+  await mobile.evaluate(()=>location.hash='Tổng quan');
   await expect(
     mobile
       .locator('.metric-grid article')

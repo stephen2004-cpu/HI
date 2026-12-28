@@ -1,3 +1,4 @@
+import {openFeature} from '../e2e/open-feature';
 import { test, expect, type Page } from '@playwright/test';
 import { readFileSync } from 'node:fs';
 import { randomUUID } from 'node:crypto';
@@ -94,10 +95,7 @@ test('finite Habit rules sync across two devices without duplicate occurrences a
   });
   await p.getByRole('button', { name: 'Khoảng sau', exact: true }).click();
   await expect(p.locator('.time-block')).toHaveCount(0);
-  await p
-    .getByRole('navigation')
-    .getByRole('button', { name: 'Thói quen', exact: true })
-    .click();
+  await openFeature(p,'Thói quen');
   await p
     .getByRole('button', {
       name: 'Sửa thói quen Habit giới hạn đồng bộ',
@@ -137,10 +135,7 @@ test('finite Habit rules sync across two devices without duplicate occurrences a
     new Set(server.planner.blocks.map((b: { id: string }) => b.id)).size,
   ).toBe(server.planner.blocks.length);
   expect(server.habits.habits[0].logs).toEqual(w.habits.habits[0].logs);
-  await p
-    .getByRole('navigation')
-    .getByRole('button', { name: 'Thói quen', exact: true })
-    .click();
+  await openFeature(p,'Thói quen');
   await p
     .getByRole('button', {
       name: 'Sửa thói quen Habit giới hạn đồng bộ',

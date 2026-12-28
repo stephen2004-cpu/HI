@@ -268,47 +268,33 @@ test('calendar drag affordances cancel cleanly without changing data or hour geo
   expect(await stored(page)).toEqual(before);
 });
 
-test('all ten screens and account panel remain usable at narrow widths', async ({
+test('workflow screens and account panel remain usable at narrow widths', async ({
   page,
 }) => {
   await page.goto(`/#${encodeURI('Thống kê')}`);
   const navigation = page.getByRole('navigation', { name: 'Điều hướng chính' });
-  await expect(navigation.getByRole('button')).toHaveCount(10);
-  await expect(
-    navigation.getByRole('button', { name: 'Lịch', exact: true }),
-  ).toHaveAttribute('aria-current', 'page');
-  for (const name of [
-    'Lịch',
-    'Task',
-    'Thói quen',
-    'Focus',
-    'Life Map',
-    'Speak Lab',
-    'Flashcard',
-    'Vòng quay',
-    'Tổng quan',
-    'Cài đặt',
-  ]) {
-    const button = navigation.getByRole('button', { name, exact: true });
+  const menu=page.getByRole('button',{name:'Mở menu',exact:true});
+  const showNav=async()=>{if(await menu.isVisible())await menu.click()};
+  await showNav();
+  await expect(navigation.getByRole('button')).toHaveCount(9);
+  for(const name of ['Tuần của mình','Task','Focus','Mind Map','Training','Spaced Repetition','Thói quen','Vòng quay','Cài đặt','Lịch']){
+    const extra=['Thói quen','Vòng quay'].includes(name);
+    const tools=navigation.getByRole('button',{name:'Chức năng phụ'});
+    if(extra)await tools.click();
+    const button=navigation.getByRole('button',{name,exact:true});
     await button.focus();
-    await button.press('Enter');
     await expect(button).toBeFocused();
-    await expect(button).toHaveAttribute('aria-current', 'page');
-    if (name === 'Speak Lab' || name === 'Flashcard')
-      await expect(
-        page.getByRole('heading', { name, exact: true }),
-      ).toBeVisible();
+    await button.press('Enter');
+    await showNav();
+    if(extra) await tools.click();
+    await expect(button).toHaveAttribute('aria-current','page');
+    if(extra)await tools.click();
+    if(['Training','Spaced Repetition'].includes(name))
+      await expect(page.getByRole('heading',{name,exact:true})).toBeVisible();
     await expect(page.locator('main')).toBeVisible();
-    expect(
-      await page.evaluate(
-        () => document.documentElement.scrollWidth <= innerWidth,
-      ),
-    ).toBe(true);
+    expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
   }
-  await page
-    .getByRole('navigation')
-    .getByRole('button', { name: 'Lịch', exact: true })
-    .click();
+  if(await page.getByLabel('Đóng menu').isVisible())await page.getByLabel('Đóng menu').click();
   await page
     .getByRole('button', { name: 'Đăng nhập / Đăng ký', exact: true })
     .click();

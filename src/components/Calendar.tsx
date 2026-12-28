@@ -1,3 +1,4 @@
+import CalendarRemoval from './CalendarRemoval';
 import useCalendarSelection from '../useCalendarSelection';
 import {
   useRef,
@@ -86,6 +87,7 @@ export default function Calendar({
   const now = useCurrentTime();
   const scroll = useRef<HTMLDivElement>(null);
   const scrollTop = useRef<number | null>(null);
+  const [removal, setRemoval] = useState<{ blockId?: string } | null>(null);
   const [completion, setCompletion] = useState('all');
   const tasksById = new Map(tasks.map((task) => [task.id, task]));
   const isCompleted = (taskId: string) => !!tasksById.get(taskId)?.completed;
@@ -345,6 +347,16 @@ export default function Calendar({
   };
   return (
     <section className="calendar-screen" aria-label="Lịch công việc">
+      {removal && (
+        <CalendarRemoval
+          blockId={removal.blockId}
+          close={() => setRemoval(null)}
+          done={() => {
+            setRemoval(null);
+            closeDraft();
+          }}
+        />
+      )}
       <div className="calendar-main">
         <div className="calendar-toolbar">
           <div className="calendar-title">
@@ -449,6 +461,16 @@ export default function Calendar({
                     <option value="done">Đã hoàn thành</option>
                   </select>
                 </label>
+                <button
+                  className="button cleanup-launch"
+                  disabled={locked}
+                  onClick={(e) => {
+                    e.currentTarget.closest('details')?.removeAttribute('open');
+                    setRemoval({});
+                  }}
+                >
+                  Dọn sạch lịch
+                </button>
               </div>
             </details>
             <button
@@ -949,6 +971,23 @@ export default function Calendar({
                 <button type="button" className="button" onClick={closeDraft}>
                   Đóng
                 </button>
+                {draftTask?.repeatSeriesId &&
+                  !draftTask.habitId &&
+                  planner.blocks.some(
+                    (b) =>
+                      b.id === draft.id &&
+                      b.taskId === draft.taskId &&
+                      !b.recurringHabitId,
+                  ) && (
+                    <button
+                      className="button danger"
+                      type="button"
+                      disabled={locked}
+                      onClick={() => setRemoval({ blockId: draft.id })}
+                    >
+                      Xóa Task lặp và lịch
+                    </button>
+                  )}
                 {planner.blocks.some((b) => b.id === draft.id) && (
                   <button
                     type="button"

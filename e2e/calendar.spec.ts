@@ -277,10 +277,7 @@ test('calendar first navigation, manual scheduling, edit, colors, restore and re
     'background-color',
     'rgb(251, 191, 36)',
   );
-  await page
-    .getByRole('navigation')
-    .getByRole('button', { name: 'Tổng quan', exact: true })
-    .click();
+  await page.evaluate(()=>location.hash='Tổng quan');
   await expect(
     page.locator('.metric-grid article').filter({
       hasText: 'Planned Calendar Duration',
@@ -546,10 +543,7 @@ test('linked focus continues across navigation and reload and reports actual', a
       ),
     )
     .toBe(1);
-  await page
-    .getByRole('navigation')
-    .getByRole('button', { name: 'Tổng quan', exact: true })
-    .click();
+  await page.evaluate(()=>location.hash='Tổng quan');
   const actualFocus = page.locator('.metric-grid article').filter({
     hasText: 'Actual Focus Time đã lưu',
   });

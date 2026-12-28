@@ -540,7 +540,7 @@ export default function SpeakLab({ scope }: { scope: string }) {
   if (!data)
     return (
       <section className="speak-lab">
-        <h1>Speak Lab</h1>
+        <h1>Training</h1>
         <p role={error ? 'alert' : 'status'}>{error || 'Đang mở Speak Lab…'}</p>
       </section>
     );
@@ -574,8 +574,8 @@ export default function SpeakLab({ scope }: { scope: string }) {
     >
       <header className="speak-heading">
         <div>
-          <h1 id="speak-title">Speak Lab</h1>
-          <p>Luyện tư duy · Sắp ý nhanh · Nói rõ ràng</p>
+          <h1 id="speak-title">Training</h1>
+          <p>Feynman · Giải thích cho người mới, tìm chỗ chưa rõ và trình bày lại.</p>
         </div>
         <div className="speak-heading-actions">
           <button onClick={() => setTab('settings')}>

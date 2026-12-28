@@ -1,3 +1,4 @@
+import {openFeature} from './open-feature';
 import { test, expect } from '@playwright/test';
 
 test('original Concept 02 mark and native icon assets load across all screens without changing workspace data', async ({
@@ -38,13 +39,10 @@ test('original Concept 02 mark and native icon assets load across all screens wi
     'Task',
     'Thói quen',
     'Focus',
-    'Tổng quan',
+    'Tuần của mình',
     'Cài đặt',
   ]) {
-    await page
-      .getByRole('navigation')
-      .getByRole('button', { name, exact: true })
-      .click();
+    await openFeature(page,name);
     await expect(mark).toBeVisible();
     expect(
       await page.evaluate(

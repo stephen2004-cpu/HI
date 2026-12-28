@@ -202,7 +202,7 @@ export default function LifeMap({
       data-fullscreen={fullscreen ?? undefined}
       aria-label="Life Map"
     >
-      <h1 className="life-map-title">Life Map</h1>
+      <h1 className="life-map-title">Mind Map</h1>
       {error && (
         <p role="alert" className="life-map-error">
           {error}

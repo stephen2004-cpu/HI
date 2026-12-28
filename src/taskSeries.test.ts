@@ -389,3 +389,23 @@ it('cannot edit a deleted series, and preserves the input when the series/root/s
     ),
   ).toEqual(settings);
 });
+
+it('stops generation from the chosen occurrence while keeping earlier dates', () => {
+  const { tasks, root } = fixture();
+  const target = tasks.find((t) => t.repeatDate === '2026-11-15')!;
+  const result = deleteTaskRepeat(tasks, target, 'future');
+  expect(result.every(validTask)).toBe(true);
+  const generated = generateTaskRange(
+    result,
+    new Date(2026, 10, 14),
+    new Date(2026, 10, 28),
+    new Set(),
+    now,
+  );
+  expect(
+    generated
+      .filter((t) => t.repeatSeriesId === root.id && !t.deletedAt)
+      .map((t) => t.repeatDate),
+  ).toEqual(['2026-11-14']);
+  expect(generated.find((t) => t.id === 'independent')).toEqual(independent);
+});

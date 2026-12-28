@@ -719,7 +719,7 @@ export default function Flashcards({
       <header className="flash-heading">
         <div>
           <h1 id="flash-title">
-            <Layers3 /> Flashcard
+            <Layers3 /> Spaced Repetition
           </h1>
           <p>Học thông minh với Spaced Repetition</p>
         </div>

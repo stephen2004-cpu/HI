@@ -85,7 +85,7 @@ test('deduplicates pasted topics, runs both timers, saves notes and retries afte
   );
   await page.clock.install();
   await page.goto('/#Speak%20Lab');
-  await expect(page.getByRole('heading', { name: 'Speak Lab' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Training' })).toBeVisible();
   await expect(page.getByRole('timer')).toHaveAccessibleName('Chuẩn bị 00:30');
   await expect(
     page.getByRole('heading', { name: 'Nhận xét từ AI' }),

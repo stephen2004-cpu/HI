@@ -1,3 +1,4 @@
+import {openFeature} from '../e2e/open-feature';
 import { test, expect } from '@playwright/test';
 import { savedHistory } from './focus-history';
 test('one-click habit deletion retains history and disappears across active screens; optional history purge stays protected', async ({
@@ -23,10 +24,7 @@ test('one-click habit deletion retains history and disappears across active scre
     () =>
       JSON.parse(localStorage.getItem('lbd-focus-v2-timer')!).snapshot.history,
   );
-  await page
-    .getByRole('navigation')
-    .getByRole('button', { name: 'Thói quen', exact: true })
-    .click();
+  await openFeature(page,'Thói quen');
   await page
     .getByRole('button', { name: 'Sửa thói quen Habit cần xóa', exact: true })
     .click();
@@ -92,10 +90,7 @@ test('one-click habit deletion retains history and disappears across active scre
     .click();
   await page.getByRole('button', { name: 'Khoảng sau', exact: true }).click();
   await expect(page.locator('.time-block')).toHaveCount(0);
-  await page
-    .getByRole('navigation')
-    .getByRole('button', { name: 'Thói quen', exact: true })
-    .click();
+  await openFeature(page,'Thói quen');
   await page
     .getByLabel('Tên thói quen', { exact: true })
     .fill('Xóa cả lịch sử');

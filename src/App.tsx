@@ -1,3 +1,4 @@
+import { WorkflowNav,label,resolveScreen } from './components/WorkflowNav';
 import FloatingFocus from './components/FloatingFocus';
 import {useFalcon} from './useFalcon'
 import {enable, modes,estimate} from './falcon'
@@ -117,25 +118,7 @@ const Weekly = lazy(() => import('./components/Weekly'));
 const LifeMap = lazy(() => import('./components/LifeMap'));
 const presets = [15, 30, 60, 120, 300, 600, 900, 1500, 1800, 2700];
 export default function App() {
-  const screens = [
-    'Lịch',
-    'Task',
-    'Tuần của mình',
-    'Thói quen',
-    'Focus',
-    'LBD Falcon',
-    'Life Map',
-    'Speak Lab',
-    'Flashcard',
-    'Vòng quay',
-    'Tổng quan',
-    'Cài đặt',
-  ];
-  const [screen, setScreen] = useState(() =>
-    screens.includes(decodeURI(location.hash.slice(1)))
-      ? decodeURI(location.hash.slice(1))
-      : 'Lịch',
-  );
+  const [screen, setScreen] = useState(() => resolveScreen(location.hash));
   const main = useRef<HTMLElement>(null);
   usePageMotion(main, screen);
   const [habitState, setHabitState] = useState(loadHabits);
@@ -310,9 +293,9 @@ export default function App() {
   };
   useEffect(() => {
     const change = () => {
-      const next = decodeURI(location.hash.slice(1));
+
       setMenuOpen(false);
-      setScreen(screens.includes(next) ? next : 'Lịch');
+      setScreen(resolveScreen(location.hash));
       setTaskState(readTasks());
     };
     window.addEventListener('hashchange', change);
@@ -636,6 +619,14 @@ export default function App() {
     setPlannerError('');
     return true;
   };
+  useEffect(()=>{
+    if(run || !selectedTask || taskState.error) return;
+    const stored=readTaskStore();
+    if(!stored.error && !stored.tasks.some(t=>t.id===selectedTask && !t.deletedAt)){
+      setSelectedTask('');
+      setSelectedBlock('');
+    }
+  },[run,selectedTask,taskState]);
   const active = run ? current(run) : null;
   const seconds = run
     ? remaining(run, now) / 1000
@@ -970,19 +961,7 @@ export default function App() {
       {ss} · Quay lại →
     </button>
   );
-  const navigation = (
-    <nav id="feature-navigation" data-open={menuOpen} className="app-nav" aria-label="Điều hướng chính">
-      {screens.filter(item=>item!=='LBD Falcon'||falcon.game?.mode!=='Tắt').map((item) => (
-        <button
-          key={item}
-          aria-current={screen === item ? 'page' : undefined}
-          onClick={() => navigate(item)}
-        >
-          {item}{item==='LBD Falcon'&&falcon.pending&&<span aria-hidden="true" style={{color:"#ffc965"}}> •</span>}
-        </button>
-      ))}
-    </nav>
-  );
+  const navigation = <WorkflowNav screen={screen} navigate={navigate} menuOpen={menuOpen} pending={!!falcon.pending} />;
   return (
     <div
       className={`app-shell${fixedWorkspace ? ' app-shell--fixed' : ''}${onLifeMap ? ' app-shell--life-map' : ''}`}
@@ -1032,7 +1011,7 @@ export default function App() {
           aria-expanded={menuOpen} aria-controls="feature-navigation"
           aria-label={menuOpen ? 'Đóng menu' : 'Mở menu'}
           onClick={() => setMenuOpen(!menuOpen)}>
-          {menuOpen ? <X size={20} /> : <Menu size={20} />} {screen}
+          {menuOpen ? <X size={20} /> : <Menu size={20} />} {label(screen)}
         </button>
         {navigation}
         {onCalendar && (
@@ -1152,6 +1131,8 @@ export default function App() {
         )}
         {screen === 'Task' && (
           <TaskBoard
+            openFocus={(id)=>{ if(!run)selectTask(id); navigate('Focus'); }}
+            openMap={()=>navigate('Life Map')}
             planner={planner}
             visibleBlocks={displayBlocks}
             habits={habitState.habits}
@@ -1166,7 +1147,7 @@ export default function App() {
         )}
         {screen === 'Thói quen' && <HabitTracker connect={connectHabit} />}
         {onLifeMap && (
-          <Suspense fallback={<p role="status">Đang mở Life Map…</p>}>
+          <Suspense fallback={<p role="status">Đang mở Mind Map…</p>}>
             <LifeMap
               scope={workspaceUser() ?? 'guest'}
               openDeck={openFlashDeck}
@@ -1175,7 +1156,7 @@ export default function App() {
           </Suspense>
         )}
         {screen === 'Speak Lab' && (
-          <Suspense fallback={<p role="status">Đang mở Speak Lab…</p>}>
+          <Suspense fallback={<p role="status">Đang mở Training…</p>}>
             <SpeakLab scope={workspaceUser() ?? 'guest'} />
           </Suspense>
         )}
@@ -1201,7 +1182,7 @@ export default function App() {
           </Suspense>
         )}
         {screen === 'Flashcard' && (
-          <Suspense fallback={<p role="status">Đang mở Flashcard…</p>}>
+          <Suspense fallback={<p role="status">Đang mở Spaced Repetition…</p>}>
             <Flashcards
               scope={workspaceUser() ?? 'guest'}
               library={planner.preferences.flashcards ?? emptyFlashcards}

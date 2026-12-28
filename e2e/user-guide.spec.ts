@@ -1,3 +1,4 @@
+import {openFeature} from '../e2e/open-feature';
 import { expect, test } from '@playwright/test';
 
 const titles = [
@@ -32,13 +33,10 @@ test('help is readable, collapsible, modal and read-only on every screen', async
     'Task',
     'Thói quen',
     'Focus',
-    'Tổng quan',
+    'Tuần của mình',
     'Cài đặt',
   ]) {
-    await page
-      .getByRole('navigation')
-      .getByRole('button', { name: screen, exact: true })
-      .click();
+    await openFeature(page,screen);
     const hash = await page.evaluate(() => location.hash);
     await trigger.click();
     await expect(drawer).toBeVisible();

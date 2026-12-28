@@ -7,7 +7,7 @@ const sections = [
     steps: [
       'Dùng thanh điều hướng để mở từng màn hình. Lịch là màn hình mặc định; bạn có thể mở Focus và dùng Timer ngay ở chế độ khách.',
       'Tạo Task, chọn nhóm ưu tiên, đưa việc vào Lịch rồi mở Focus khi bắt đầu làm. Bạn cũng có thể dùng Timer mà không chọn Task.',
-      'Mở Tổng quan để xem tình hình chung và thời gian đã ghi nhận. Vào Cài đặt để xuất bản sao lưu JSON trước những thay đổi quan trọng.',
+      'Vào Chức năng phụ để mở Thói quen, LBD Falcon và Vòng quay. Vào Cài đặt để xuất bản sao lưu JSON trước những thay đổi quan trọng.',
     ],
   },
   {
@@ -15,7 +15,7 @@ const sections = [
     steps: [
       'Mở Task, nhấn Tạo Task, nhập nội dung và lưu. Bạn có thể sửa, xóa hoặc tích hoàn thành trên thẻ Task.',
       'Chọn nhóm Làm ngay (xanh lá), Lên lịch (vàng), Ủy quyền (xanh dương) hoặc Loại bỏ (hồng). Kéo thẻ giữa các nhóm hoặc dùng mục Chuyển nhóm để cập nhật màu thẻ và lịch.',
-      'Với Task lặp, khi lưu thay đổi màu hoặc nội dung, chọn Chỉ lần này hoặc Toàn bộ chuỗi lặp. Khi xóa cũng chọn một lần hay cả chuỗi. Tiến độ mỗi ngày và lịch sử Focus được giữ riêng.',
+      'Với Task lặp, khi lưu thay đổi màu hoặc nội dung, chọn Chỉ lần này hoặc Toàn bộ chuỗi lặp. Khi xóa, chọn một lần, lần này và các lần sau hoặc cả chuỗi. Tiến độ mỗi ngày và lịch sử Focus được giữ riêng.',
       'Chọn Ngày, Tuần hoặc Tháng và bộ lọc trạng thái để tìm việc. Thẻ quá hạn có nhãn Quá hạn trong khoảng ngày tương ứng. Task chưa có lịch nằm ở phần Task chưa lên lịch.',
       'Dùng thao tác lên lịch trên thẻ hoặc mở Lịch để sắp xếp thời gian. Một Task có thể có nhiều Time Block.',
     ],
@@ -24,7 +24,7 @@ const sections = [
     title: 'Calendar',
     steps: [
       'Mở Lịch và chọn Ngày, Tuần hoặc Tháng. Trong chế độ Tuần, vuốt ngang bằng hai ngón trên trackpad để xem các ngày trước hoặc sau. Cuộn dọc trong bảng để xem đủ 24 giờ.',
-      'Dùng Hôm nay hoặc các nút mũi tên để chuyển nhanh. Mở Tùy chọn lịch để chọn ngày cụ thể hoặc lọc theo trạng thái Task.',
+      'Dùng Hôm nay hoặc các nút mũi tên để chuyển nhanh. Mở Tùy chọn lịch để chọn ngày, lọc Task hoặc dọn sạch lịch. Dọn sạch sẽ xóa cả Task gốc sau khi bạn tải và kiểm tra bản sao lưu. Thói quen và lịch liên quan được giữ lại.',
       'Nhấn ＋ Time Block hoặc nhấn một ô giờ, chọn Task và nhập giờ bắt đầu, kết thúc rồi lưu.',
       'Kéo Time Block để đổi ngày, giờ hoặc kéo cạnh dưới để đổi thời lượng. Nhấn nút sửa để nhập giờ chính xác và chọn nhóm ưu tiên cho Task liên kết.',
       'Nhấn Time Block của Task để mở Focus. Planned Time được tính từ thời lượng đã lên lịch. Khi sửa block, chọn Màu Time Block để đánh dấu riêng hoặc chọn Theo nhóm ưu tiên để dùng màu của Task.',

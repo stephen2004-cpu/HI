@@ -60,6 +60,8 @@ const empty: Omit<Task, 'id'> = {
   completed: false,
 };
 type Props = {
+  openFocus?: (id: string) => void;
+  openMap?: () => void;
   editorOnly?: boolean;
   initialDraft?: Partial<Omit<Task, 'id'>>;
   onSaved?: (message: string) => void;
@@ -72,6 +74,8 @@ type Props = {
   plannerError: boolean;
 };
 export default function TaskBoard({
+  openFocus,
+  openMap,
   editorOnly = false,
   initialDraft,
   onSaved,
@@ -348,7 +352,7 @@ export default function TaskBoard({
   const deleteRunning = useRef(false);
   const removeTask = async (
     t: Task,
-    selectedScope: 'single' | 'all' = 'single',
+    selectedScope: TaskEditScope = 'single',
   ) => {
     if (deleteRunning.current) return;
     deleteRunning.current = true;
@@ -417,8 +421,8 @@ export default function TaskBoard({
       setNotice(
         t.repeatSeriesId
           ? scope
-            ? `Đã ghi dấu xóa ${selectedScope === 'all' ? 'toàn bộ chuỗi' : 'lần'} Task; chờ đồng bộ máy chủ.`
-            : `Đã xóa ${selectedScope === 'all' ? 'toàn bộ chuỗi' : 'lần'} Task trên thiết bị và giữ dấu xóa chống tạo lại.`
+            ? `Đã ghi dấu xóa ${selectedScope === 'all' ? 'toàn bộ chuỗi' : selectedScope === 'future' ? 'lần này và các lần sau của' : 'lần'} Task; chờ đồng bộ máy chủ.`
+            : `Đã xóa ${selectedScope === 'all' ? 'toàn bộ chuỗi' : selectedScope === 'future' ? 'lần này và các lần sau của' : 'lần'} Task trên thiết bị và giữ dấu xóa chống tạo lại.`
           : 'Đã xóa Task.',
       );
       if (
@@ -443,10 +447,20 @@ export default function TaskBoard({
       <>
         <TaskScopeChoice
           name="Xác nhận xóa Task"
-          description={`Bạn muốn xóa lần ngày ${t.repeatDate} hay toàn bộ chuỗi “${t.title}”? Các Time Block liên quan sẽ được gỡ khỏi lịch.`}
+          description={`Chọn phạm vi xóa từ ngày ${t.repeatDate} cho chuỗi “${t.title}”? Các Time Block liên quan sẽ được gỡ khỏi lịch.`}
           busy={deleteBusy}
           error={deleteError}
           onSingle={() => void removeTask(t, 'single')}
+          onFuture={() => {
+            if (
+              window.confirm(
+                'Xóa Task từ ngày ' +
+                  t.repeatDate +
+                  ' trở đi và các Time Block liên quan?',
+              )
+            )
+              void removeTask(t, 'future');
+          }}
           onAll={() => {
             setDeleteError('');
             seriesDeleteDialog.current?.showModal();
@@ -616,6 +630,24 @@ export default function TaskBoard({
           </select>
         </label>
         <div className="task-actions">
+          {openFocus && (
+            <button
+              className="button outline"
+              disabled={deleteBusy || loaded.error}
+              onClick={() => openFocus(t.id)}
+            >
+              Mở Focus
+            </button>
+          )}
+          {openMap && (
+            <button
+              className="button outline"
+              disabled={deleteBusy}
+              onClick={openMap}
+            >
+              Mở Mind Map
+            </button>
+          )}
           <button
             className="button"
             disabled={loaded.error || deleteBusy}
