@@ -205,6 +205,21 @@ test('isolates Decks, caps mixed sessions and moves cards without resetting prog
   await page.reload();
   const button = (name: string | RegExp) =>
     page.getByRole('button', { name, exact: typeof name === 'string' });
+  await button('Mới · 22 thẻ').click();
+  await expect(page.getByLabel('Tiến độ phiên ôn')).toHaveAttribute(
+    'max',
+    '10',
+  );
+  await button('Thoát').click();
+  await button(/^Đồ ăn/).click();
+  await button('Mới · 1 thẻ').click();
+  await expect(page.locator('.flash-study-card')).toContainText('Word1');
+  await button('Thoát').click();
+  await button('> 7 ngày · 1 thẻ').click();
+  await expect(page.locator('.flash-study-card')).toContainText('Word0');
+  await button('Thoát').click();
+  await button('Quay lại tổng quan').click();
+  await expect(button('Mới · 22 thẻ')).toBeEnabled();
   await button(/^Đồ ăn/).click();
   await button('Bắt đầu ôn tập (2 thẻ)').click();
   await expect(page.locator('.flash-study-card')).toContainText('Word1');

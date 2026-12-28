@@ -163,6 +163,26 @@
   border-radius: 4px;
 }
 .flash-chart > div {
+  min-width: 0;
+}
+.flash-scope {
+  margin: 12px 0;
+  overflow-wrap: anywhere;
+  scroll-margin-top: 90px;
+}
+.flash-chart button:enabled:is(:hover, :focus-visible) {
+  outline: 1px solid var(--bar-color);
+  background: #ffffff0d;
+}
+.flash-chart button:enabled {
+  cursor: pointer;
+}
+.flash-chart button {
+  width: 100%;
+  background: transparent;
+  border: 0;
+  padding: 0;
+  border-radius: 6px;
   display: grid;
   justify-items: center;
   align-content: end;

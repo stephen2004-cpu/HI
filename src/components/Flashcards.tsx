@@ -258,22 +258,56 @@ export default function Flashcards({
     .filter((item) => !category || item.category === category)
     .sort((a, b) => b.updated - a.updated);
   const deckCards = library.cards.filter((card) => card.deckId === selected);
-  const due = library.cards.filter(
-    (card) => card.plan && card.plan.due <= today,
-  ).length;
-  const newCards = library.cards.filter((card) => !card.plan).length;
+  const scopedCards = deck ? deckCards : library.cards;
+  const reviews = deck
+    ? library.reviews.filter((r) => r.deckId === deck.id)
+    : library.reviews;
+  const week = flashDayAfter(today, 7);
+  const groups = [
+    { label: 'Mới', cards: scopedCards.filter((c) => !c.plan) },
+    {
+      label: 'Cần ôn',
+      cards: scopedCards.filter((c) => c.plan && c.plan.due <= today),
+    },
+    {
+      label: '≤ 7 ngày',
+      cards: scopedCards.filter(
+        (c) => c.plan && c.plan.due > today && c.plan.due <= week,
+      ),
+    },
+    {
+      label: '> 7 ngày',
+      cards: scopedCards.filter((c) => c.plan && c.plan.due > week),
+    },
+  ];
+  const newCards = groups[0].cards.length,
+    due = groups[1].cards.length;
+  const scopeRef = useRef<HTMLDivElement>(null);
+  function changeScope(id: string) {
+    setSelected(id);
+    setMixed(false);
+    setMode('dashboard');
+    setQuery('');
+    setAction(undefined);
+    setNotice('');
+    setChart('status');
+    requestAnimationFrame(() =>
+      scopeRef.current?.scrollIntoView({ block: 'nearest' }),
+    );
+  }
   const pool = deck
     ? deckCards
     : mixed
       ? library.cards
       : flashQueue(library.cards, today);
   const amount = Number(limit === 'custom' ? custom : limit);
-  const count =
+  const capped = (size: number) =>
     limit === 'all'
-      ? pool.length
+      ? size
       : Number.isSafeInteger(amount) && amount > 0
-        ? Math.min(amount, pool.length)
+        ? Math.min(amount, size)
         : 0;
+  const count = capped(pool.length);
   const chosen = deckCards.filter((c) => checked.includes(c.id));
   function moveCards() {
     if (!target || target === selected || !chosen.length || !labels.has(target))
@@ -304,52 +338,36 @@ export default function Flashcards({
           (!deck || card.deckId === deck.id),
       )
     : undefined;
-  const dayRatings = library.reviews.filter(
+  const dayRatings = reviews.filter(
     (item) => flashDay(new Date(item.time)) === today,
   );
   const labels = new Map(library.decks.map((item) => [item.id, item.name]));
-  const forecasts = Array.from({ length: 7 }, (_, i) => {
-    const day = flashDayAfter(today, i);
-    return {
-      label: i === 0 ? 'Hôm nay' : shortDate(day),
-      count: library.cards.filter(
-        (card) =>
-          card.plan && (i === 0 ? card.plan.due <= day : card.plan.due === day),
-      ).length,
-    };
-  });
   const buckets =
-    chart === 'forecast'
-      ? forecasts
-      : [
-          { label: 'Mới', count: newCards },
-          { label: 'Cần ôn', count: due },
-          {
-            label: '≤ 7 ngày',
-            count: library.cards.filter(
-              (card) =>
-                card.plan &&
-                card.plan.due > today &&
-                card.plan.due <= flashDayAfter(today, 7),
-            ).length,
-          },
-          {
-            label: '> 7 ngày',
-            count: library.cards.filter(
-              (card) => card.plan && card.plan.due > flashDayAfter(today, 7),
-            ).length,
-          },
-        ];
+    chart === 'status'
+      ? groups
+      : Array.from({ length: 7 }, (_, i) => {
+          const day = flashDayAfter(today, i);
+          return {
+            label: i === 0 ? 'Hôm nay' : shortDate(day),
+            cards: scopedCards.filter(
+              (c) =>
+                c.plan && (i === 0 ? c.plan.due <= day : c.plan.due === day),
+            ),
+          };
+        });
+  const maximum = Math.max(1, ...buckets.map((b) => b.cards.length));
   const save = (change: (value: FlashLibrary) => FlashLibrary) => {
     setError('');
     if (update(change)) return true;
     setError('Chưa lưu được dữ liệu Flashcard. Hãy thử lại.');
     return false;
   };
-  function start() {
-    const title = deck?.name ?? (mixed ? 'Ôn chung tất cả Deck' : 'Theo lịch');
-    const cards = [...pool];
-    if (deck || mixed) {
+  function start(bucket?: (typeof buckets)[number]) {
+    const title = bucket
+      ? bucket.label + ' · ' + (deck?.name ?? 'Tất cả Deck')
+      : (deck?.name ?? (mixed ? 'Ôn chung tất cả Deck' : 'Theo lịch'));
+    const cards = [...(bucket?.cards ?? pool)];
+    if (bucket || deck || mixed) {
       for (let i = cards.length - 1; i > 0; i--) {
         const j = Math.floor(Math.random() * (i + 1));
         [cards[i], cards[j]] = [cards[j], cards[i]];
@@ -361,7 +379,7 @@ export default function Flashcards({
             Number(!!b.plan && b.plan.due > today),
         );
     }
-    const ids = cards.slice(0, count).map((c) => c.id);
+    const ids = cards.slice(0, capped(cards.length)).map((c) => c.id);
     if (!ids.length) return;
     setError('');
     setReveal(false);
@@ -735,6 +753,17 @@ export default function Flashcards({
           Lịch sử ôn
         </button>
       </nav>
+      <div ref={scopeRef} className="flash-actions flash-scope">
+        {deck && (
+          <button className="flash-button" onClick={() => changeScope('')}>
+            <ArrowLeft size={16} />
+            Quay lại tổng quan
+          </button>
+        )}
+        <strong>
+          {deck ? 'Deck · ' + deck.name : 'Tổng quan · Tất cả Deck'}
+        </strong>
+      </div>
       {notice && (
         <p role="status" className="flash-notice">
           {notice}
@@ -821,8 +850,8 @@ export default function Flashcards({
       {mode === 'history' ? (
         <section className="flash-card flash-history">
           <h2>Lịch sử ôn tập</h2>
-          {!library.reviews.length && <p>Chưa có lần ôn nào.</p>}
-          {[...library.reviews]
+          {!reviews.length && <p>Chưa có lần ôn nào.</p>}
+          {[...reviews]
             .sort((a, b) => b.time - a.time)
             .map((review) => (
               <article key={review.id}>
@@ -845,7 +874,7 @@ export default function Flashcards({
               <h2>Đến hạn hôm nay</h2>
               <strong>
                 {due}
-                <small> / {library.cards.length} thẻ</small>
+                <small> / {scopedCards.length} thẻ</small>
               </strong>
               <p>{newCards} thẻ mới</p>
             </section>
@@ -864,6 +893,12 @@ export default function Flashcards({
                   7 ngày tới
                 </button>
               </div>
+              <small>
+                {limit === 'custom' && !capped(1)
+                  ? 'Nhập số thẻ hợp lệ bên dưới'
+                  : 'Bấm vào cột để học · ' +
+                    (limit === 'all' ? 'Tất cả' : amount + ' thẻ/lượt')}
+              </small>
               <div className="flash-chart" role="list">
                 {buckets.map((bucket, index) => (
                   <div
@@ -871,7 +906,7 @@ export default function Flashcards({
                     role="listitem"
                     style={
                       {
-                        '--bar': `${(bucket.count / Math.max(1, ...buckets.map((value) => value.count))) * 69}px`,
+                        '--bar': `${(bucket.cards.length / maximum) * 69}px`,
                         '--bar-color': [
                           '#b19bd6',
                           '#ef9876',
@@ -882,9 +917,18 @@ export default function Flashcards({
                       } as React.CSSProperties
                     }
                   >
-                    <strong>{bucket.count}</strong>
-                    <i aria-hidden="true" />
-                    <small>{bucket.label}</small>
+                    <button
+                      type="button"
+                      disabled={!capped(bucket.cards.length)}
+                      aria-label={
+                        bucket.label + ' · ' + bucket.cards.length + ' thẻ'
+                      }
+                      onClick={() => start(bucket)}
+                    >
+                      <strong>{bucket.cards.length}</strong>
+                      <i aria-hidden="true" />
+                      <small>{bucket.label}</small>
+                    </button>
                   </div>
                 ))}
               </div>
@@ -895,13 +939,13 @@ export default function Flashcards({
               </h2>
               <p>
                 <strong>
-                  {library.cards.length - newCards}/{library.cards.length}
+                  {scopedCards.length - newCards}/{scopedCards.length}
                 </strong>{' '}
                 thẻ đã học
               </p>
               <progress
-                value={library.cards.length - newCards}
-                max={Math.max(1, library.cards.length)}
+                value={scopedCards.length - newCards}
+                max={Math.max(1, scopedCards.length)}
                 aria-label="Tỉ lệ thẻ đã học"
               />
               <p>
@@ -910,68 +954,70 @@ export default function Flashcards({
             </section>
           </div>
           <section className="flash-card flash-decks">
-            <div className="flash-section-head">
-              <h2>Deck của tôi ({library.decks.length})</h2>
-              <select
-                aria-label="Lọc theo chủ đề"
-                value={category}
-                onChange={(event) => {
-                  setCategory(event.target.value);
-                  setSelected('');
-                  setAction(undefined);
-                }}
-              >
-                <option value="">Mọi chủ đề</option>
-                {[
-                  ...new Set(
-                    library.decks.map((d) => d.category).filter(Boolean),
-                  ),
-                ]
-                  .sort()
-                  .map((item) => (
-                    <option key={item}>{item}</option>
-                  ))}
-              </select>
-            </div>
-            {!decks.length && (
-              <p className="flash-empty">
-                Tạo Deck để thêm thẻ và bắt đầu ôn tập.
-              </p>
-            )}
-            <div className="flash-deck-grid">
-              {decks.map((item) => {
-                const cards = library.cards.filter(
-                  (card) => card.deckId === item.id,
-                );
-                return (
-                  <button
-                    className="flash-deck"
-                    key={item.id}
-                    aria-pressed={selected === item.id}
-                    onClick={() => {
-                      setSelected(item.id);
-                      setQuery('');
+            {!deck && (
+              <>
+                <div className="flash-section-head">
+                  <h2>Deck của tôi ({library.decks.length})</h2>
+                  <select
+                    aria-label="Lọc theo chủ đề"
+                    value={category}
+                    onChange={(event) => {
+                      setCategory(event.target.value);
+                      setSelected('');
                       setAction(undefined);
                     }}
                   >
-                    <span>
-                      <Folder size={19} /> <strong>{item.name}</strong>
-                      <ChevronRight size={15} />
-                    </span>
-                    <small>
-                      {item.category && `${item.category} · `}
-                      {cards.length} thẻ ·{' '}
-                      {
-                        cards.filter(
-                          (card) => card.plan && card.plan.due <= today,
-                        ).length
-                      }{' '}
-                      cần ôn
-                    </small>
-                  </button>
-                );
-              })}
-            </div>
+                    <option value="">Mọi chủ đề</option>
+                    {[
+                      ...new Set(
+                        library.decks.map((d) => d.category).filter(Boolean),
+                      ),
+                    ]
+                      .sort()
+                      .map((item) => (
+                        <option key={item}>{item}</option>
+                      ))}
+                  </select>
+                </div>
+                {!decks.length && (
+                  <p className="flash-empty">
+                    Tạo Deck để thêm thẻ và bắt đầu ôn tập.
+                  </p>
+                )}
+                <div className="flash-deck-grid">
+                  {decks.map((item) => {
+                    const cards = library.cards.filter(
+                      (card) => card.deckId === item.id,
+                    );
+                    return (
+                      <button
+                        className="flash-deck"
+                        key={item.id}
+                        aria-pressed={selected === item.id}
+                        onClick={() => {
+                          changeScope(item.id);
+                        }}
+                      >
+                        <span>
+                          <Folder size={19} /> <strong>{item.name}</strong>
+                          <ChevronRight size={15} />
+                        </span>
+                        <small>
+                          {item.category && `${item.category} · `}
+                          {cards.length} thẻ ·{' '}
+                          {
+                            cards.filter(
+                              (card) => card.plan && card.plan.due <= today,
+                            ).length
+                          }{' '}
+                          cần ôn
+                        </small>
+                      </button>
+                    );
+                  })}
+                </div>
+              </>
+            )}
             <div className="flash-actions session-options">
               <button
                 className={
@@ -1035,7 +1081,7 @@ export default function Flashcards({
               <button
                 className="flash-button flash-gold"
                 disabled={!count}
-                onClick={start}
+                onClick={() => start()}
               >
                 <Play size={17} /> Bắt đầu ôn tập ({count} thẻ)
               </button>
