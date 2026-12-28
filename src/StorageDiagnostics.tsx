@@ -4,7 +4,10 @@ import { hasCachedWorkspace, readWorkspace, parseBackup, validWorkspace } from '
 
 type Issue = { at: string; operation: string; name: string; code: string; location: string };
 let lastIssue: Issue | undefined;
+let lastError: unknown;
 export function recordDiagnostic(error: unknown, operation: string, location: string) {
+  if (lastIssue && lastError === error && lastIssue.location.startsWith('workspace.ts') && location.startsWith('sync.ts')) return;
+  lastError = error;
   const e = error as { name?: unknown; code?: unknown } | null;
   lastIssue = { at: new Date().toISOString(), operation, location,
     name: typeof e?.name === 'string' && /^[A-Za-z]{1,60}$/.test(e.name) ? e.name : 'Unknown',
