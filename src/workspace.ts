@@ -1,3 +1,4 @@
+import { recordDiagnostic } from './StorageDiagnostics';
 import { validFalcon } from './falcon';
 import { validWeeks } from './weekly';
 import { initial, parseSaved, type Saved } from './storage';
@@ -98,13 +99,17 @@ export function hasCachedWorkspace(id: string): boolean {
     return false;
   }
 }
+function diagnosticWrite(key: string, value: string, operation: string) {
+  try { localStorage.setItem(key, value); }
+  catch (error) { recordDiagnostic(error, operation, 'workspace.ts: localStorage.setItem'); throw error; }
+}
 export function storeWorkspace(id: string, w: Workspace) {
   if (!validWorkspace(w))
     throw Error('Dữ liệu máy chủ không hợp lệ. Chưa áp dụng vào thiết bị.');
   // One recoverable snapshot precedes multi-key application; never touch guest/legacy keys.
-  localStorage.setItem(`lbd-account:${id}:incoming`, JSON.stringify(w));
+  diagnosticWrite(`lbd-account:${id}:incoming`, JSON.stringify(w), 'Ghi incoming');
   documentKeys.forEach((key, i) =>
-    localStorage.setItem(scopedKey(key, id), JSON.stringify(w[fields[i]])),
+    diagnosticWrite(scopedKey(key, id), JSON.stringify(w[fields[i]]), 'Ghi ' + fields[i]),
   );
   localStorage.removeItem(`lbd-account:${id}:incoming`);
 }
@@ -114,7 +119,7 @@ export function recoverIncoming(id: string) {
 }
 export function backupAccount(id: string, w: Workspace) {
   const key = `lbd-account:${id}:backup:${Date.now()}:${crypto.randomUUID()}`;
-  localStorage.setItem(key, JSON.stringify(w));
+  diagnosticWrite(key, JSON.stringify(w), 'Ghi backup');
   return key;
 }
 export function mergeGuest(account: Workspace, guest: Workspace): Workspace {
