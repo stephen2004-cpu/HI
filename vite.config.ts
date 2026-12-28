@@ -25,5 +25,5 @@ export default defineConfig(({ mode }) => {
         'VITE_SUPABASE_PUBLISHABLE_KEY must be a public publishable/anon key, never a server secret.',
       );
   }
-  return { plugins: [react()] };
+  return { plugins: [react()], define: { 'import.meta.env.VITE_BUILD_ID': JSON.stringify(process.env.VERCEL_GIT_COMMIT_SHA || 'local-build') } };
 });
