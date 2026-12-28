@@ -1,3 +1,4 @@
+import StorageDiagnostics from './StorageDiagnostics';
 import { useEffect, useRef, useState } from 'react';
 import type { Session } from '@supabase/supabase-js';
 import App from './App';
@@ -342,6 +343,7 @@ export default function AccountApp() {
                   </button>
                 </div>
               )}
+              <StorageDiagnostics key={id} id={id} />
               <h3>Nhập dữ liệu khách vào tài khoản</h3>
               <p>
                 Chỉ thực hiện khi bạn xác nhận. Bản ghi trùng ID giữ bản trong
