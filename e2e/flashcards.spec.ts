@@ -89,9 +89,7 @@ test('reuses Calendar, Habit and Life Map links without duplicates', async ({
     await page.getByLabel('Ngày giờ ôn').fill(`2026-12-09T${13 + i}:00`);
     await page.getByRole('button', { name: 'Lưu lịch ôn' }).click();
     await expect(
-      page
-        .getByRole('navigation', { name: 'Điều hướng chính' })
-        .getByRole('button', { name: 'Lịch', exact: true }),
+      page.locator('#feature-navigation button').filter({ hasText: /^Lịch$/ }),
     ).toHaveAttribute('aria-current', 'page');
     await page.goto('/#Flashcard');
     await page.getByRole('button', { name: /Toán.*Từ vựng/ }).click();
@@ -107,8 +105,8 @@ test('reuses Calendar, Habit and Life Map links without duplicates', async ({
     await page.getByRole('button', { name: 'Lưu Habit' }).click();
     await expect(
       page
-        .getByRole('navigation', { name: 'Điều hướng chính' })
-        .getByRole('button', { name: 'Thói quen', exact: true }),
+        .locator('#feature-navigation button')
+        .filter({ hasText: /^Thói quen$/ }),
     ).toHaveAttribute('aria-current', 'page');
     await page.goto('/#Flashcard');
     await page.getByRole('button', { name: /Toán.*Từ vựng/ }).click();
