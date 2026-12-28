@@ -1,3 +1,4 @@
+import { recordDiagnostic } from './StorageDiagnostics';
 import { mergeHabitDeletions } from './habits';
 import { mergeTaskTombstones } from './taskRecurrence';
 import { retainLifeMapTabDeletions } from './lifeMapSync';
@@ -414,6 +415,7 @@ export class WorkspaceSync {
         this.notify('synced', 'Đã tải dữ liệu tài khoản.', true);
       }
     } catch (error) {
+      recordDiagnostic(error, 'Khởi tạo đồng bộ', 'sync.ts: start');
       this.notify(
         'error',
         error instanceof SyncTimeoutError
@@ -617,6 +619,7 @@ export class WorkspaceSync {
           );
       }
     } catch (error) {
+      recordDiagnostic(error, stage, 'sync.ts: tick');
       this.notify(
         'error',
         error instanceof SyncTimeoutError
