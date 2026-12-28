@@ -15,6 +15,7 @@ import {
   emptyWorkspace,
   readWorkspace,
   recoverIncoming,
+  receiveWorkspace,
   storeWorkspace,
   validWorkspace,
   workspaceFingerprint,
@@ -44,7 +45,7 @@ class SyncTimeoutError extends Error {
 function syncIssue(error: unknown) {
   const code = (error as { code?: unknown })?.code;
   if (error instanceof Error && error.name === 'QuotaExceededError')
-    return 'Bộ nhớ thiết bị không đủ. Hãy sao lưu trước khi giải phóng dung lượng.';
+    return 'Đã vượt hạn mức lưu trữ của trang web. Hãy kiểm tra chẩn đoán dung lượng và sao lưu dữ liệu.';
   if (code === 'PGRST301' || code === 'PGRST303')
     return 'Phiên đăng nhập hết hạn. Hãy sao lưu trước khi đăng nhập lại.';
   if (code === '42501') return 'Máy chủ từ chối quyền truy cập (42501).';
@@ -367,7 +368,9 @@ export class WorkspaceSync {
         : 'Đang tải dữ liệu tài khoản từ máy chủ…',
     );
     try {
-      recoverIncoming(this.id);
+      const recovery = recoverIncoming(this.id, () => !this.stopped);
+      if (recovery) await recovery;
+      if (this.stopped) return;
       if (!cached && hasCachedWorkspace(this.id))
         this.notify(
           'loading',
@@ -410,7 +413,8 @@ export class WorkspaceSync {
         writeMeta(this.id, { revision: remote.revision, dirty: false });
         this.notify('synced', 'Đã kiểm tra: dữ liệu trên thiết bị đã đồng bộ.');
       } else {
-        storeWorkspace(this.id, remote.payload ?? emptyWorkspace());
+        const saving = receiveWorkspace(this.id, remote.payload ?? emptyWorkspace(), () => !this.stopped);
+        if (saving) await saving;
         writeMeta(this.id, { revision: remote.revision, dirty: false });
         this.notify('synced', 'Đã tải dữ liệu tài khoản.', true);
       }
@@ -462,9 +466,12 @@ export class WorkspaceSync {
     )
       return;
     this.busy = true;
-    let stage = 'Đọc dữ liệu';
+    let stage = 'Phục hồi dữ liệu trên trình duyệt';
     try {
-      recoverIncoming(this.id);
+      const recovery = recoverIncoming(this.id, () => !this.stopped);
+      if (recovery) await recovery;
+      if (this.stopped) return;
+      stage = 'Đọc dữ liệu';
       let meta = readMeta(this.id);
       if (meta.dirty && (!this.serverSnapshot || this.uncertainWrite)) {
         // Never queue a blind write after startup failed to read the server.
@@ -607,7 +614,9 @@ export class WorkspaceSync {
             );
             return;
           }
-          storeWorkspace(this.id, remote.payload ?? emptyWorkspace());
+          stage = 'Lưu dữ liệu trên trình duyệt';
+          const saving = receiveWorkspace(this.id, remote.payload ?? emptyWorkspace(), () => !this.stopped);
+          if (saving) await saving;
           writeMeta(this.id, { revision: remote.revision, dirty: false });
           this.notify('synced', 'Đã nhận dữ liệu từ thiết bị khác.', true);
         } else if (readMeta(this.id).dirty) {
@@ -658,7 +667,8 @@ export class WorkspaceSync {
       );
       const remote = await this.remote();
       if (this.stopped) return;
-      storeWorkspace(this.id, remote.payload ?? emptyWorkspace());
+      const saving = receiveWorkspace(this.id, remote.payload ?? emptyWorkspace(), () => !this.stopped);
+      if (saving) await saving;
       writeMeta(this.id, { revision: remote.revision, dirty: false });
       this.notify(
         'synced',
