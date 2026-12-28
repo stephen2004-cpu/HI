@@ -44,7 +44,8 @@ export default function StorageDiagnostics({ id }: { id: string }) {
       for(const row of rows.sort((a,b)=>b.size-a.size)) lines.push(row.key+': '+fmt(row.size));
       lines.push('Cache tài khoản đầy đủ: '+(hasCachedWorkspace(id)?'Có':'Không'));
       const incoming=localStorage.getItem('lbd-account:'+id+':incoming');
-      if(incoming) {try {lines.push('Incoming hợp lệ: '+validWorkspace(JSON.parse(incoming)));} catch {lines.push('Incoming không đọc được JSON');}}
+      if(incoming?.startsWith('idb:')) lines.push('Đang chờ phục hồi bản tạm từ IndexedDB.');
+      else if(incoming) {try {lines.push('Incoming hợp lệ: '+validWorkspace(JSON.parse(incoming)));} catch {lines.push('Incoming không đọc được JSON');}}
       try {
         if(!hasCachedWorkspace(id)) throw Error('Incomplete');
         const original=readWorkspace(id);

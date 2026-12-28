@@ -37,6 +37,8 @@ export function setItem(key: string, value: string) {
   const id = userId,
     k = scopedKey(key);
   if (localStorage.getItem(k) === value) return;
+  if (id && localStorage.getItem('lbd-account:' + id + ':incoming') !== null)
+    throw Error('Đang phục hồi dữ liệu. Chưa lưu thay đổi.');
   // Mark pending before the write: a failed/quota write must never be reported as synced.
   if (id) writeMeta(id, { ...readMeta(id), dirty: true });
   localStorage.setItem(k, value);

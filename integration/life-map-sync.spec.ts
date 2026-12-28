@@ -359,6 +359,7 @@ test('syncs wheel tabs and propagates deletions for wheels and maps across origi
         .first(),
     ).toBeVisible();
 
+    await second.getByRole('button', { name: 'Mở menu', exact: true }).click();
     await second.getByRole('button', { name: 'Life Map', exact: true }).click();
     await expect(second.locator('.sync-status')).toHaveClass(/synced/);
     await expect(

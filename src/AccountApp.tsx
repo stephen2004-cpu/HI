@@ -260,7 +260,7 @@ export default function AccountApp() {
           <span role="status" title={syncMessage} className={`sync-status ${online ? status : "offline"}`}>
             {!online ? (readyScope === id ? 'Ngoại tuyến · Đã lưu trên thiết bị' : 'Ngoại tuyến')
               : status === 'pending' ? 'Đã lưu trên thiết bị'
-              : status === 'loading' ? 'Đang đồng bộ…'
+              : status === 'loading' ? (readyScope === id ? 'Đang đồng bộ · Đang dùng dữ liệu đã lưu' : 'Đang đồng bộ…')
               : timedOut ? 'Đồng bộ chậm · Sẽ tự thử lại'
               : status === 'error' ? `Lỗi đồng bộ · ${syncMessage}`
               : status === 'synced' ? 'Đã đồng bộ' : syncMessage}
