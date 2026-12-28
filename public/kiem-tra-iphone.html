@@ -1,0 +1,160 @@
+<!doctype html>
+<html lang="vi">
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <meta name="referrer" content="no-referrer" />
+  <meta
+    http-equiv="Content-Security-Policy"
+    content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'"
+  />
+  <title>LBD Focus · Kiểm tra lưu trữ</title>
+  <style>
+    body {
+      background: #121113;
+      color: #faf5eb;
+      font: 16px/1.5 system-ui;
+      margin: 24px auto;
+      padding: 0 18px;
+      max-width: 520px;
+    }
+    h1 {
+      font-size: 25px;
+    }
+    h2 {
+      color: #eac585;
+      font-size: 17px;
+      margin-top: 24px;
+    }
+    p {
+      color: #cec8be;
+    }
+    div {
+      border-bottom: 1px solid #393638;
+      padding: 9px 0;
+      display: flex;
+      justify-content: space-between;
+      gap: 10px;
+    }
+    strong {
+      text-align: right;
+    }
+    small {
+      color: #dcc093;
+    }
+  </style>
+  <small>LBD FOCUS · KIỂM TRA 01</small>
+  <h1>Lưu trữ trên trình duyệt</h1>
+  <p>
+    Trang này chỉ đọc dữ liệu của địa chỉ hiện tại. Không đồng bộ, không gửi báo
+    cáo và không hiển thị thông tin tài khoản.
+  </p>
+  <main></main>
+  <script>
+    const root = document.querySelector('main');
+    function heading(label) {
+      const h = document.createElement('h2');
+      h.textContent = label;
+      root.append(h);
+    }
+    function row(label, value) {
+      const d = document.createElement('div'),
+        b = document.createElement('strong');
+      b.textContent = value;
+      d.append(label, b);
+      root.append(d);
+    }
+    const size = (n) =>
+      (n / 1048576).toLocaleString('vi-VN', { maximumFractionDigits: 2 }) +
+      ' MiB';
+    heading('LocalStorage · ước tính theo UTF-16');
+    try {
+      let total = 0,
+        accounts = 0;
+      const groups = new Map();
+      for (let i = 0; i < localStorage.length; i++) {
+        const k = localStorage.key(i);
+        if (!k) continue;
+        const v = localStorage.getItem(k) ?? '';
+        const n = 2 * (k.length + v.length);
+        total += n;
+        const match = /^lbd-account:([^:]+):(.+)$/.exec(k);
+        if (!match) continue;
+        const [, id, key] = match;
+        if (!groups.has(id))
+          groups.set(id, {
+            planner: 0,
+            backup: 0,
+            pending: 'Không có',
+            dirty: 'Chưa rõ',
+          });
+        const g = groups.get(id);
+        if (key === 'lbd-focus-v2-planner') g.planner = n;
+        if (/^(raw-)?backup:/.test(key)) g.backup += n;
+        if (key === 'incoming')
+          g.pending = v.startsWith('idb:') ? 'IndexedDB' : size(n);
+        if (key === 'sync')
+          try {
+            const m = JSON.parse(v);
+            if (typeof m.dirty === 'boolean')
+              g.dirty = m.dirty ? 'Có' : 'Không';
+          } catch {}
+      }
+      row('Tổng ước tính', size(total));
+      row('Số tài khoản có dữ liệu', groups.size);
+      for (const g of groups.values()) {
+        heading('Tài khoản ' + ++accounts);
+        row('Planner gồm Life Map', size(g.planner));
+        row('Bản sao lưu', size(g.backup));
+        row('Bản tạm đang chờ', g.pending);
+        row('Cờ chờ gửi', g.dirty);
+      }
+    } catch {
+      row('LocalStorage', 'Không đọc được');
+    }
+    async function inspect() {
+      heading('Ứng dụng ngoại tuyến');
+      try {
+        const reg = await navigator.serviceWorker.getRegistration();
+        row('Bản chờ kích hoạt', reg?.waiting ? 'Có' : 'Chưa thấy');
+        const keys = (await caches.keys()).filter((k) =>
+          k.startsWith('lbd-shell-'),
+        );
+        row('Số bản lưu trong cache', keys.length);
+        for (const [i, key] of keys.entries()) {
+          const opts = { cacheName: key };
+          const html = await (await caches.match('/index.html', opts))?.text();
+          const path = html?.match(/src="(\/assets\/index-[\w-]+\.js)"/)?.[1];
+          const js = path && (await (await caches.match(path, opts))?.text());
+          row(
+            'Cache ' + (i + 1),
+            js?.includes('lbd-sync-journal')
+              ? 'Có bản sửa'
+              : js
+                ? 'Chưa thấy bản sửa'
+                : 'Chưa xác định',
+          );
+        }
+      } catch {
+        row('Cache', 'Không đọc được');
+      }
+      heading('Toàn trang web');
+      try {
+        const { usage, quota } = await navigator.storage.estimate();
+        row('Đã dùng ước tính', size(usage));
+        row('Hạn mức chung', size(quota));
+      } catch {
+        row('Hạn mức chung', 'Không đo được');
+      }
+      try {
+        row('Cơ sở dữ liệu IndexedDB', (await indexedDB.databases()).length);
+      } catch {
+        row('IndexedDB', 'Không đếm được');
+      }
+      const p = document.createElement('p');
+      p.textContent =
+        'Hạn mức chung không cho biết LocalStorage còn trống bao nhiêu. Nếu không thấy tài khoản, hãy kiểm tra lại địa chỉ và chế độ duyệt Safari.';
+      root.append(p);
+    }
+    inspect();
+  </script>
+</html>
