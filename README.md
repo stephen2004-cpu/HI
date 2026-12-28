@@ -362,3 +362,7 @@ node scripts/test-offline.mjs
 ```
 
 Trên iPhone, chạy riêng từng vòng trong Safari và từ biểu tượng Thêm vào màn hình chính. Mở trực tuyến và đăng nhập trong từng chế độ vì bộ nhớ có thể tách biệt. Tắt Wi-Fi và dữ liệu di động, đóng và mở lại ứng dụng. Tạo, sửa, xóa Task và thu một nhánh Life Map có vùng chứa ảnh. Đóng và mở lại khi vẫn mất mạng. Kiểm tra dữ liệu, khung vùng và trạng thái. Bật mạng, đợi Đã đồng bộ và xác minh trên thiết bị thứ hai. Lặp lại với mạng được bật trước khi mở lại. Kiểm tra xung đột bằng cách sửa cùng một Task trên thiết bị thứ hai trong lúc thiết bị đầu đang ngoại tuyến.
+
+### Kiểm tra đăng nhập khi phát hành Preview
+
+Dùng nhánh `feature/lbd-focus-v2` cho Preview dùng chung. Mỗi lần build Preview, Vite kiểm tra hai biến Supabase thực tế và gọi GET /auth/v1/settings để xác nhận khóa công khai và đăng nhập email. Nếu thiếu cấu hình, kiểm tra phạm vi Preview và các ghi đè theo nhánh trong Vercel, rồi triển khai lại. Không gửi liên kết bản cũ hoặc bỏ qua bước kiểm tra. Chế độ khách vẫn dùng được khi build cục bộ.
