@@ -1,3 +1,5 @@
+import { archived, archiveRecord, backupKeys } from './backupArchive';
+import { downloadBackup } from './workspaceStorage';
 import { useState } from 'react';
 import { documentKeys, scopedKey } from './workspaceStorage';
 import { hasCachedWorkspace, readWorkspace, parseBackup, validWorkspace } from './workspace';
@@ -70,6 +72,16 @@ export default function StorageDiagnostics({ id }: { id: string }) {
     <h3>Chẩn đoán bộ nhớ (P0)</h3>
     <p>Chỉ đọc, không sửa dữ liệu. Không hiển thị nội dung khóa hoặc token.</p>
     <button type="button" className="button outline" disabled={busy} onClick={()=>void inspect()}>{busy?'Đang kiểm tra…':'Kiểm tra bộ nhớ'}</button>
+    {report && backupKeys(id).filter(key=>localStorage.getItem(key)===archived).map((key,i)=>
+      <button type="button" key={key} className="button outline" onClick={async()=>{
+        try {
+          const raw=await archiveRecord(id,key);
+          if(!raw) throw Error();
+          const data=JSON.parse(raw);
+          if(!validWorkspace(data)) throw Error();
+          downloadBackup({version:1,data},'lbd-backup-'+(i+1)+'.json');
+        } catch {setBackup('Không đọc được bản sao lưu trong IndexedDB.');}
+      }}>Tải bản sao lưu IndexedDB #{i+1}</button>)}
     {report && <textarea aria-label="Báo cáo chẩn đoán" readOnly value={report} rows={12} style={{width:'100%',boxSizing:'border-box'}} />}
     <label>Kiểm tra tệp sao lưu JSON (không nhập)
       <input type="file" accept=".json,application/json" onChange={async e=>{

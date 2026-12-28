@@ -1,3 +1,4 @@
+import { archiveBackups } from './backupArchive';
 import { journal } from './syncJournal';
 import { recordDiagnostic } from './StorageDiagnostics';
 import { validFalcon } from './falcon';
@@ -214,7 +215,17 @@ async function resume(
       throw error;
     }
   }
-  applyDocuments(id, w);
+  try {
+    applyDocuments(id, w);
+  } catch (error) {
+    if ((error as Error)?.name !== 'QuotaExceededError') throw error;
+    const partial = state(id);
+    const unchanged = () => active() &&
+      localStorage.getItem('lbd-account:' + id + ':incoming') === token &&
+      state(id).every((value, i) => value === partial[i]);
+    if (!(await archiveBackups(id, unchanged)) || !unchanged()) throw error;
+    applyDocuments(id, w);
+  }
   void journal(id, token, 'finish').catch(() => {
     /* harmless leftover temporary record */
   });
